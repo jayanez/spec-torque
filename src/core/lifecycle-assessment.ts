@@ -1,4 +1,4 @@
-import { analyze, definitionsIn, dimensionScore, ENGINE_VERSION, RUBRIC_VERSION, totalOf } from './analyze.js';
+import { analyze, definitionsIn, dimensionScore, ENGINE_VERSION, notEvaluatedIn, RUBRIC_VERSION, totalOf, type NotEvaluated } from './analyze.js';
 import { byCodePoint, contentHash } from './artifacts.js';
 import { PRACTICES } from './catalog.js';
 import { ConfirmationError, createConfirmation, type Confirmation, type ConfirmationInput } from './confirmation.js';
@@ -19,12 +19,14 @@ export interface FeatureChoice {
   items?: readonly string[];
   /** A repository plan is read by the host; one without content was not read. */
   plan?: { from: 'item'; itemId: string } | { from: 'repository'; path: string; content?: string };
+  /** Nobody chose the items and the parent of `id` is not known, so text above it may be missing (`defaultFeatures`). */
+  parentUnknown?: true;
 }
 export interface UnreadText {
   /** The roles that the text could belong to; none when it is only listed. */
   roles: Role[];
   reason: 'partial' | 'unknown' | 'unsupported' | 'forbidden' | 'not-mapped' | 'not-recorded'
-    | 'type-not-mapped' | 'outside-scope' | 'not-received' | 'limit';
+    | 'type-not-mapped' | 'outside-scope' | 'not-received' | 'limit' | 'parent-unknown';
   itemIds: string[]; fieldId?: string; path?: string; count?: number; type?: { name: string; id?: string };
 }
 export interface IneligibleCard {
@@ -35,6 +37,8 @@ export interface IneligibleCard {
 }
 export interface LifecycleAssessment {
   featureId: string;
+  /** The item that names the feature. */
+  itemId: string;
   /** The analyzer's result without what unread text could change. Its `id` is the hash of `identity`. */
   assessment: Assessment;
   identity: AssessmentIdentity;
@@ -44,7 +48,15 @@ export interface LifecycleAssessment {
   ineligible: IneligibleCard[];
   /** Findings that unread text could contradict: code and number. */
   withheld: Record<string, number>;
+  /** The quotes, code blocks and headings of the assessed text, which give no finding. Practices read some of them. */
+  notEvaluated: NotEvaluated;
   documents: ProjectedDocument[];
+  /** The lines outside the feature that a finding names as a definition. */
+  outside: { path: string; line: number; origin: LineOrigin }[];
+  /** What a person reads to recognize the items that `ineligible` and `outside` name. */
+  named: ProjectedDocument['display'][];
+  /** The capture that was assessed. It is no part of the identity: a later capture with the same text gives the same one. */
+  captured: { at: string; revision: SourceSnapshotV1['revision'] };
   repositoryPlan?: { path: string; content: string };
 }
 type FieldIdentity = [fieldId: string, role: string, state: string, revision: unknown, hash: string | null];
@@ -251,6 +263,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   // Whether an item outside the feature may hold specification text that was not read, so that it may define any ID.
   let outsideUnread = snapshot.items.some(item => !members.includes(item.id) && item.id !== chosen && !excluded.has(item.id) &&
     (cards.has(item.id) || roleOfKind[item.kind] === 'spec' && unreadFields(projected.get(item.id)!, 'spec').length > 0));
+  for (const id of [...cards].sort(byCodePoint)) if (!members.includes(id) && id !== chosen) unread.push(neverSeen(id, []));
   for (const entry of left) {
     const type = entry.type && { type: entry.type };
     const others = entry.itemIds.filter(id => !members.includes(id) && id !== chosen).sort(byCodePoint);
@@ -264,6 +277,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     unread.push({ roles: entry.reason === 'outside-scope' ? [] : MEMBER_ROLES, reason: entry.reason, itemIds: [],
       ...unnamed !== undefined && { count: unnamed }, ...type });
   }
+  if (feature.parentUnknown) unread.push({ roles: MEMBER_ROLES, reason: 'parent-unknown', itemIds: [feature.id] });
   if (snapshot.schemaVersion === '1.0' && snapshot.coverage !== 'complete') unread.push({ roles: MEMBER_ROLES, reason: 'not-recorded', itemIds: [] });
   unread.sort((a, b) => byCodePoint(JSON.stringify(a), JSON.stringify(b)));
   parts.sort((a, b) => byCodePoint(a.artifact.path, b.artifact.path));
@@ -309,8 +323,9 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
       ...raw, ...totals(raw, practices), findings,
       traceability: specUnread ? raw.traceability.filter(entry => entry.resolved) : raw.traceability,
     };
-    // The cards that were chosen, and those outside that define an ID that the feature cites and does not define.
-    const cited = new Set(raw.findings.flatMap(({ code, params }) =>
+    // The cards that were chosen, and those outside that define an ID that the feature cites and does not define, which is
+    // not known while its own specification is unread.
+    const cited = new Set(specUnread ? [] : raw.findings.flatMap(({ code, params }) =>
       code === 'I2.3.undefined-reference' || code === 'I2.3.defined-outside-scope' ? [String(params!.id).toUpperCase()] : []));
     const isChosen = (itemId: string) => members.includes(itemId) || itemId === chosen;
     const defines = new Map<string, string[]>();
@@ -327,14 +342,32 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
       source: { provider: snapshot.source.provider, origin: snapshot.source.origin, projectId: snapshot.source.projectId },
       scope: snapshot.scope, feature: featureId, members: identities, plan, unread, ineligible, outsideUnread, content: raw.id,
     };
+    const notEvaluated: NotEvaluated = { quotes: 0, codeBlocks: 0, headings: 0 };
+    for (const { artifact } of parts) {
+      const counts = notEvaluatedIn(artifact.content);
+      for (const kind of ['quotes', 'codeBlocks', 'headings'] as const) notEvaluated[kind] += counts[kind];
+    }
+    const outsideLines = new Map(findings.filter(finding => finding.code === 'I2.3.defined-outside-scope').map(({ params }) => {
+      const { path, line } = params as { path: string; line: number };
+      return [`${path}:${line}`, { path, line }];
+    }));
+    const outsideOrigins = [...outsideLines.values()].flatMap(({ path, line }) => {
+      const origin = [...projected.values()].find(document => document.path === path)?.lines[line - 1];
+      return origin ? [{ path, line, origin }] : [];
+    });
     return {
       featureId,
+      itemId: feature.id,
       assessment: { ...assessment, id: await contentHash(JSON.stringify(identity)) },
       identity,
       missing: REQUIRED.filter(role => !parts.some(part => part.role === role) && !unreadRoles.has(role)),
       unread,
       ineligible,
       withheld,
+      notEvaluated,
+      outside: outsideOrigins,
+      named: [...new Set([...ineligible.map(card => card.itemId), ...outsideOrigins.map(({ origin }) => origin.itemId)])].map(id => projected.get(id)!.display),
+      captured: { at: snapshot.capturedAt, revision: snapshot.revision },
       documents: parts.flatMap(part => part.document ? [part.document] : []),
       ...repositoryPlan && { repositoryPlan },
     };
@@ -374,9 +407,11 @@ export async function assessLifecycle(snapshot: SourceSnapshotV1, profile: Sourc
   return results;
 }
 
-/** Where a line of evidence comes from; nothing for a line that only shapes a document, or of a repository plan. */
+/** Where a line of evidence, or of a definition that a finding names, comes from; nothing for a line that only shapes a
+ *  document, or of a repository plan. */
 export function evidenceOrigin(result: LifecycleAssessment, at: { path: string; line: number }): LineOrigin | undefined {
-  return result.documents.find(document => document.path === at.path)?.lines[at.line - 1] ?? undefined;
+  return result.documents.find(document => document.path === at.path)?.lines[at.line - 1] ??
+    result.outside.find(line => line.path === at.path && line.line === at.line)?.origin;
 }
 
 /** A confirmation of a practice of provider text, with the provider revisions of the lines it cites. */

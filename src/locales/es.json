@@ -1,5 +1,52 @@
 {
   "lifecycle": {
+    "assessment": {
+      "title": "Informe privado de SpecTorque: {{name}}",
+      "private_one": "Este archivo contiene el texto de {{count}} elemento del proveedor. Guárdalo donde solo lo lean las personas adecuadas.",
+      "private_other": "Este archivo contiene el texto de {{count}} elementos del proveedor. Guárdalo donde solo lo lean las personas adecuadas.",
+      "source": "- Fuente: {{provider}} · {{origin}} · {{project}} · ámbito {{scope}}",
+      "captured": "- Captura: {{at}} · {{revision}}",
+      "plan": "- Plan: {{plan}}",
+      "planNone": "sin elegir",
+      "incomplete": "Incompleta",
+      "listed": "Fuera de esta evaluación",
+      "items": "Elementos de esta feature",
+      "missing": {
+        "spec": "Falta la especificación.",
+        "plan": "Falta el plan.",
+        "tasks": "Faltan las tareas."
+      },
+      "unread": {
+        "field_one": "{{field}} de {{count}} elemento sin leer ({{reason}}): {{items}}",
+        "field_other": "{{field}} de {{count}} elementos sin leer ({{reason}}): {{items}}",
+        "items_one": "{{count}} elemento sin leer ({{reason}}): {{items}}",
+        "items_other": "{{count}} elementos sin leer ({{reason}}): {{items}}",
+        "unnamed_one": "{{count}} elemento sin leer ({{reason}}) que la captura no nombra",
+        "unnamed_other": "{{count}} elementos sin leer ({{reason}}) que la captura no nombra",
+        "unknownCount": "Un número desconocido de elementos sin leer ({{reason}})",
+        "noFields": "No se lee ningún campo de esta clase de elemento: {{items}}",
+        "plan": "No se leyó el plan {{path}}.",
+        "notRecorded": "Esta captura no registra lo que dejó fuera.",
+        "parent": "No se conoce el padre de {{item}}: puede haber por encima una especificación sin leer.",
+        "type": "{{reason}}, tipo {{type}}",
+        "description": "Descripción",
+        "criteria": "Criterios de aceptación",
+        "other": "Campo {{field}}",
+        "partial": "leído en parte",
+        "unassigned": "este perfil no lo lee"
+      },
+      "ineligible": {
+        "pull-request": "{{item}}: pull request",
+        "archived": "{{item}}: archivado",
+        "defines": "{{line}}. Define {{ids}}, que esta feature cita."
+      },
+      "fileForm": "Depende de la forma de un archivo",
+      "notChecked": "Sin comprobar en los hallazgos: {{list}}",
+      "withoutIds_one": "{{count}} línea sin ID. El elemento tiene un ID estable: {{key}}.",
+      "withoutIds_other": "{{count}} líneas sin ID. El elemento tiene un ID estable: {{key}}.",
+      "withheld_one": "No se muestra {{count}} hallazgo de {{practice}}: el texto sin leer podría contradecirlo.",
+      "withheld_other": "No se muestran {{count}} hallazgos de {{practice}}: el texto sin leer podría contradecirlos."
+    },
     "reconcile": {
       "forbidden": "Sin acceso: una captura indica que no había permiso para leerlo. Recupera el acceso y vuelve a capturar."
     },

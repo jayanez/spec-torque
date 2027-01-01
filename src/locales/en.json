@@ -1,5 +1,52 @@
 {
   "lifecycle": {
+    "assessment": {
+      "title": "SpecTorque private report: {{name}}",
+      "private_one": "This file contains the text of {{count}} provider item. Store it where only the right people can read it.",
+      "private_other": "This file contains the text of {{count}} provider items. Store it where only the right people can read it.",
+      "source": "- Source: {{provider}} · {{origin}} · {{project}} · scope {{scope}}",
+      "captured": "- Captured: {{at}} · {{revision}}",
+      "plan": "- Plan: {{plan}}",
+      "planNone": "none chosen",
+      "incomplete": "Incomplete",
+      "listed": "Not part of this assessment",
+      "items": "Items in this feature",
+      "missing": {
+        "spec": "The specification is missing.",
+        "plan": "The plan is missing.",
+        "tasks": "The tasks are missing."
+      },
+      "unread": {
+        "field_one": "{{field}} of {{count}} item not read ({{reason}}): {{items}}",
+        "field_other": "{{field}} of {{count}} items not read ({{reason}}): {{items}}",
+        "items_one": "{{count}} item not read ({{reason}}): {{items}}",
+        "items_other": "{{count}} items not read ({{reason}}): {{items}}",
+        "unnamed_one": "{{count}} item not read ({{reason}}), which the capture does not name",
+        "unnamed_other": "{{count}} items not read ({{reason}}), which the capture does not name",
+        "unknownCount": "An unknown number of items not read ({{reason}})",
+        "noFields": "No field is read for this kind of item: {{items}}",
+        "plan": "The plan {{path}} was not read.",
+        "notRecorded": "This capture does not record what it left out.",
+        "parent": "The parent of {{item}} is not known: a specification above it may not have been read.",
+        "type": "{{reason}}, type {{type}}",
+        "description": "Description",
+        "criteria": "Acceptance criteria",
+        "other": "Field {{field}}",
+        "partial": "read in part",
+        "unassigned": "not read by this profile"
+      },
+      "ineligible": {
+        "pull-request": "{{item}}: pull request",
+        "archived": "{{item}}: archived",
+        "defines": "{{line}}. It defines {{ids}}, which this feature cites."
+      },
+      "fileForm": "Depends on the form of a file",
+      "notChecked": "Not checked for findings: {{list}}",
+      "withoutIds_one": "{{count}} line without an ID. The item has a stable ID: {{key}}.",
+      "withoutIds_other": "{{count}} lines without an ID. The item has a stable ID: {{key}}.",
+      "withheld_one": "{{count}} finding of {{practice}} is not shown: text that was not read could contradict it.",
+      "withheld_other": "{{count}} findings of {{practice}} are not shown: text that was not read could contradict them."
+    },
     "reconcile": {
       "forbidden": "No access: a capture records no permission to read it. Restore access and capture again."
     },

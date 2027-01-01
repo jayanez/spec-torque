@@ -1,0 +1,162 @@
+// How the result of a feature of a provider is told (#488), the same in every surface: what was not read, which findings are
+// one group, which practices look for the form of a file, and the private report.
+import { label, render, t, type MessageKey } from './i18n.js';
+import { evidenceOrigin, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
+import { snapshotJson, visibleControls } from './lifecycle.js';
+import type { ProjectedDocument } from './lifecycle-projection.js';
+import { DESCRIPTION } from './lifecycle-provider.js';
+import { notEvaluatedList } from './lifecycle-review.js';
+import { presentation } from './presentation.js';
+import { reportParts, reportText } from './report.js';
+import type { Evidence, Finding, Language } from './types.js';
+
+/** The practices that look for what a backlog says in another way: headings, an ID on each line, a declared template, links
+ *  to `.md` files, `- [ ]` tasks and IDs cited in tasks. They are scored as in a local file, and carry a label. */
+export const FILE_FORM_PRACTICES: ReadonlySet<string> = new Set(['I1.1', 'I1.2', 'I1.3', 'I2.4', 'I3.1', 'I3.2', 'C1.3', 'C2.2', 'C2.3']);
+
+/** The requirement lines without an ID of one item, which has a stable one: its key, or its ID. */
+export interface ItemWithoutIds { item: ProjectedDocument['display']; findings: Finding[] }
+/** The findings of a result: those of a line without an ID by item, and the others as they are. */
+export function groupFindings({ assessment, documents }: LifecycleAssessment): { withoutIds: ItemWithoutIds[]; others: Finding[] } {
+  const items = new Map(documents.map(document => [document.path, document.display]));
+  const groups = new Map<string, ItemWithoutIds>();
+  const others: Finding[] = [];
+  for (const finding of assessment.findings) {
+    const item = finding.code === 'I1.2.missing-identifier' ? items.get(finding.evidence[0].path) : undefined;
+    if (!item) { others.push(finding); continue; }
+    const group = groups.get(item.itemId);
+    if (group) group.findings.push(finding); else groups.set(item.itemId, { item, findings: [finding] });
+  }
+  return { withoutIds: [...groups.values()], others };
+}
+
+const missingKeys = {
+  spec: 'lifecycle.assessment.missing.spec', plan: 'lifecycle.assessment.missing.plan', tasks: 'lifecycle.assessment.missing.tasks',
+} as const satisfies Record<LifecycleAssessment['missing'][number], MessageKey>;
+const reasonKeys = {
+  partial: 'lifecycle.assessment.unread.partial', 'not-mapped': 'lifecycle.assessment.unread.unassigned',
+  unknown: 'lifecycle.notRead.reason.not-received', unsupported: 'lifecycle.unsupported',
+  'type-not-mapped': 'lifecycle.notRead.reason.type-not-mapped', 'outside-scope': 'lifecycle.notRead.reason.outside-scope',
+  'not-received': 'lifecycle.notRead.reason.not-received', forbidden: 'lifecycle.notRead.reason.forbidden', limit: 'lifecycle.notRead.reason.limit',
+} as const satisfies Record<Exclude<UnreadText['reason'], 'not-recorded' | 'parent-unknown'>, MessageKey>;
+const ineligibleKeys = {
+  'pull-request': 'lifecycle.assessment.ineligible.pull-request', archived: 'lifecycle.assessment.ineligible.archived',
+} as const satisfies Record<IneligibleCard['reason'], MessageKey>;
+
+/** What people call an item: its key, or its ID. */
+const namesOf = (result: LifecycleAssessment) =>
+  new Map([...result.documents.map(document => document.display), ...result.named].map(({ itemId, key }) => [itemId, key ?? itemId]));
+
+/**
+ * Why a result has no total or an unknown practice, and what was left out without moving it, one sentence each. `show`
+ * writes a name that comes from the provider.
+ */
+export function assessmentGaps(result: LifecycleAssessment, language: Language, show: (name: string) => string = snapshotJson): { incomplete: string[]; listed: string[] } {
+  const names = namesOf(result);
+  const name = (id: string) => show(names.get(id) ?? id);
+  const criteria = new Set(result.documents.flatMap(document => document.fields.filter(field => field.role === 'criteria').map(field => field.fieldId)));
+  const fieldName = (id: string) => id === DESCRIPTION ? t(language, 'lifecycle.assessment.unread.description')
+    : criteria.has(id) ? t(language, 'lifecycle.assessment.unread.criteria') : t(language, 'lifecycle.assessment.unread.other', { field: show(id) });
+  const sentence = ({ reason, itemIds, fieldId, path, count, type }: UnreadText): string => {
+    if (reason === 'not-recorded') return t(language, 'lifecycle.assessment.unread.notRecorded');
+    if (reason === 'parent-unknown') return t(language, 'lifecycle.assessment.unread.parent', { item: itemIds.map(name).join(', ') });
+    if (path !== undefined) return t(language, 'lifecycle.assessment.unread.plan', { path: show(path) });
+    const items = itemIds.map(name).join(', ');
+    if (reason === 'not-mapped' && fieldId === undefined) return t(language, 'lifecycle.assessment.unread.noFields', { items });
+    const why = t(language, reasonKeys[reason]);
+    const words = { reason: type ? t(language, 'lifecycle.assessment.unread.type', { reason: why, type: show(type.name) }) : why };
+    if (fieldId !== undefined) return t(language, 'lifecycle.assessment.unread.field', { ...words, field: fieldName(fieldId), count: itemIds.length, items });
+    if (itemIds.length) return t(language, 'lifecycle.assessment.unread.items', { ...words, count: itemIds.length, items });
+    return count === undefined ? t(language, 'lifecycle.assessment.unread.unknownCount', words)
+      : t(language, 'lifecycle.assessment.unread.unnamed', { ...words, count });
+  };
+  // One sentence for the same gap of several items.
+  const groups = new Map<string, UnreadText>();
+  for (const entry of result.unread) {
+    const key = JSON.stringify([!entry.roles.length, entry.reason, entry.fieldId, entry.path, entry.type, entry.count, !entry.itemIds.length]);
+    const group = groups.get(key);
+    groups.set(key, group ? { ...group, itemIds: [...new Set([...group.itemIds, ...entry.itemIds])] } : entry);
+  }
+  const entries = [...groups.values()];
+  return {
+    incomplete: [...result.missing.map(role => t(language, missingKeys[role])), ...entries.filter(entry => entry.roles.length).map(sentence)],
+    listed: [
+      ...entries.filter(entry => !entry.roles.length).map(sentence),
+      ...result.ineligible.map(({ itemId, reason, defines }) => {
+        const line = t(language, ineligibleKeys[reason], { item: name(itemId) });
+        return defines ? t(language, 'lifecycle.assessment.ineligible.defines', { line, ids: defines.join(', ') }) : line;
+      }),
+    ],
+  };
+}
+
+/** Provider text as Markdown code, so that none of it is read as a link, an image or HTML. */
+function code(text: string): string {
+  const shown = visibleControls(text).replace(/\s+/g, ' ');
+  const fence = '`'.repeat(Math.max(0, ...[...shown.matchAll(/`+/g)].map(run => run[0].length)) + 1);
+  return shown.includes('`') || !shown.trim() ? `${fence} ${shown} ${fence}` : fence + shown + fence;
+}
+
+/**
+ * The report of one feature in Markdown, for a person to export on purpose: it holds the text of private items, and says
+ * so first. Each passage is cited by its item, field, revision and original position.
+ */
+export function lifecycleReport(result: LifecycleAssessment, language: Language): string {
+  const { assessment, identity, documents } = result;
+  const names = namesOf(result);
+  const item = (id: string) => code(names.get(id) ?? id);
+  const position = (path: string, line: number) => {
+    const origin = evidenceOrigin(result, { path, line });
+    if (!origin) return `${code(path)}:${line}`;
+    const { itemId, fieldId, revision, pointer, firstLine, lastLine } = origin;
+    return [item(itemId), code(fieldId), code(revision.value),
+      pointer !== undefined ? code(pointer) : firstLine === lastLine ? firstLine : `${firstLine}–${lastLine}`].join(' · ');
+  };
+  const view = presentation(language);
+  const parts = reportParts(assessment, language, {
+    at: evidence => evidence ? position(evidence.path, evidence.line) : '',
+    text: code,
+    note: id => FILE_FORM_PRACTICES.has(id) ? t(language, 'lifecycle.assessment.fileForm') : undefined,
+    // A finding that names another line names it by the address that only this process knows.
+    message: (finding, part) => {
+      const { path, line } = finding.params;
+      if (typeof path !== 'string') return part === 'message' ? view.findingText(finding) : view.findingSuggestion(finding);
+      const origin = evidenceOrigin(result, { path, line: Number(line) });
+      return render(language, `finding.${finding.code}.${part}`, { ...finding.params, path: origin ? item(origin.itemId) : code(path), line: origin?.firstLine ?? line });
+    },
+  });
+  const { plan, source } = identity;
+  const gaps = assessmentGaps(result, language, code);
+  const { withoutIds, others } = groupFindings(result);
+  const notChecked = notEvaluatedList(result.notEvaluated, language);
+  const list = (lines: string[]) => lines.map(line => '- ' + line);
+  const section = (heading: string, lines: string[]) => lines.length ? [`## ${heading}`, '', ...lines, ''] : [];
+  const roles = new Map(assessment.artifacts.map(artifact => [artifact.path, artifact.role]));
+  const title = documents.find(document => document.itemId === result.itemId)?.display.title;
+  return reportText([
+    `# ${t(language, 'lifecycle.assessment.title', { name: title === undefined ? item(result.itemId) : code(title) })}`, '',
+    t(language, 'lifecycle.assessment.private', { count: new Set(documents.map(document => document.itemId)).size }), '',
+    t(language, 'lifecycle.assessment.source', { provider: source.provider, origin: code(source.origin), project: code(source.projectId), scope: code(identity.scope) }),
+    t(language, 'lifecycle.assessment.captured', { at: result.captured.at, revision: code(result.captured.revision.value) }),
+    t(language, 'lifecycle.assessment.plan', { plan: plan === null ? t(language, 'lifecycle.assessment.planNone') : plan.from === 'item' ? item(plan.itemId) : code(plan.path) }), '',
+    ...parts.identity, '',
+    parts.score, '',
+    ...notChecked ? [t(language, 'lifecycle.assessment.notChecked', { list: notChecked }), ''] : [],
+    parts.disclaimer, '',
+    ...section(t(language, 'lifecycle.assessment.incomplete'), list(gaps.incomplete)),
+    ...section(t(language, 'lifecycle.assessment.items'), list(documents.map(({ path, display }) =>
+      [item(display.itemId), ...display.title === undefined ? [] : [code(display.title)], label(language, 'role', roles.get(path)!)].join(' · ')))),
+    ...section(t(language, 'lifecycle.assessment.listed'), list(gaps.listed)),
+    ...parts.dimensions, '', view.barLegend, '',
+    ...parts.practices, '',
+    `## ${render(language, 'report.findings')}`, '',
+    ...withoutIds.flatMap(group => [
+      `- **I1.2** ${t(language, 'lifecycle.assessment.withoutIds', { count: group.findings.length, key: item(group.item.itemId) })}`,
+      ...group.findings.map(({ evidence: [line] }: { evidence: Evidence[] }) => `  - ${position(line.path, line.line)}: ${code(line.text)}`),
+    ]),
+    ...others.map(parts.finding),
+    ...Object.entries(result.withheld).map(([finding, count]) =>
+      '- ' + t(language, 'lifecycle.assessment.withheld', { count, practice: finding.split('.', 2).join('.') })), '',
+    ...parts.decisions, '',
+  ]);
+}
