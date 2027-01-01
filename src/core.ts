@@ -4,7 +4,7 @@ export * from './core/catalog.js';
 export * from './core/analyze.js';
 export * from './core/refine.js';
 export * from './core/builder.js';
-export * from './core/report.js';
+export { badgeSvg, markdownReport } from './core/report.js';
 export * from './core/clarify.js';
 export * from './core/presentation.js';
 // Planning: the native readers and the report, as the CLI, MCP and workbench use them; reader internals stay private.
@@ -22,3 +22,5 @@ export {
   assessLifecycle, confirmLifecyclePractice, evidenceOrigin,
   type AssessmentIdentity, type FeatureChoice, type LifecycleAssessment, type LifecycleConfirmation, type UnreadText,
 } from './core/lifecycle-assessment.js';
+export { defaultFeatures, defaultProfile } from './core/lifecycle-defaults.js';
+export { assessmentGaps, FILE_FORM_PRACTICES, groupFindings, lifecycleReport, type ItemWithoutIds } from './core/lifecycle-report.js';
