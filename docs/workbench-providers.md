@@ -73,7 +73,7 @@ check them before you share a capture. The issue type says what an issue is: `Fe
 was not received (`REDACTED`), is not read. The CLI can read it with a mapping in the profile;
 the Workbench cannot yet. A read takes one request for every 20 cards (5 for
 100 cards, 25 for 500), one more for each further page of field values or of relations, and
-at most 100 of the latter. At worst, 500 cards take 1,650 requests; the Workbench discards
+at most 100 of the latter. At worst, 500 cards take 1,651 requests; the Workbench discards
 a read that lasts over 300 seconds, so select open cards or a smaller Project if it does. For Azure and Jira, a capture
 holds the title, state and description of each item, and the acceptance criteria of each one that is not a task.
 Azure marks which of those texts are Markdown; acceptance criteria written in Markdown are not

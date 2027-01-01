@@ -133,7 +133,7 @@ spectorque lifecycle-snapshot fixtures/lifecycle/github-projects-en-1.1.json --v
 - Links to commits, pull requests or tests are cited as recorded. They do not verify implementation.
 - `roadmap` adds the dependency levels, without the items declared done or closed; `--item` keeps the level of the whole capture. A milestone that an item cites and the capture lacks is listed as not captured. It also groups the captured milestones. A profile `milestone` keeps only that provider object.
 
-A 1.0 capture records no state category, type or links, so its items are reported as unknown. The live readers write 1.1, but some data stays unknown for now: the state category of an Azure item when Azure does not give the states of its type; the milestones of every provider; and the links of GitHub.
+A 1.0 capture records no state category, type or links, so its items are reported as unknown. The live readers write 1.1, but some data stays unknown for now: the state category of an Azure item when Azure does not give the states of its type; and the milestones of every provider.
 
 With `--base-snapshot`, the comparison also reports changes of parent and of links between two 1.1 captures (of links only where both captures read all of them, which Jira captures never do), and potential impact follows parents, child links and blocking links besides dependencies. A blocking link that is added or removed reaches the item that it blocks.
 

@@ -76,7 +76,7 @@ tarea. Una issue con otro tipo, o cuyo tipo no se recibió (`REDACTED`), no se l
 leerla con una asignación en el perfil; el Workbench todavía no. Una lectura hace una
 petición por cada 20 tarjetas (5 para 100 tarjetas, 25 para 500), una más por cada página
 adicional de valores de campos o de relaciones, y de estas como máximo 100. En el peor caso,
-500 tarjetas requieren 1.650 peticiones; el Workbench descarta una lectura que dure más de
+500 tarjetas requieren 1.651 peticiones; el Workbench descarta una lectura que dure más de
 300 segundos: si ocurre, elige solo las tarjetas abiertas o un Project más pequeño. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
 criterios de aceptación de cada uno que no sea una tarea.

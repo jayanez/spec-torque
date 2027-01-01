@@ -124,9 +124,11 @@ export class GitHubAccessError extends Error {}
 const limitError = z.union([z.object({ type: z.string().regex(/RATE_LIMIT/) }), z.object({ message: z.string().regex(/rate limit|abuse/i) })]);
 const rateLimited = (errors: unknown[]) => errors.some(error => limitError.safeParse(error).success);
 /** The failures after which a lighter query may be answered: no data for another reason than a rate limit, a 502, a 504,
- *  no answer in time or an answer over the size limit. The value is the query to try: a refusal does not say which field it is
- *  for, so it is tried without any new one. Weight comes from the relations, and without its type an Issue is not read. */
+ *  no answer in time or an answer over the size limit. The value is the query that may work: after a refusal, also the one without
+ *  the issue type; after weight, which comes from the relations, only the one without them. Without its type an Issue is not read. */
 const lighterMayWork = new WeakMap<Error, Lighter>();
+/** The refusals that name the issue type: no query that asks for it can be answered. */
+const typeRefused = new WeakSet<Error>();
 const accessError = z.object({ type: z.string().optional(), message: z.string().optional() })
   .refine(({ type, message }) => type === 'INSUFFICIENT_SCOPES' || type === 'FORBIDDEN' || message?.includes('required scopes'));
 
@@ -169,6 +171,7 @@ async function query(fetcher: typeof fetch, token: string, document: string, var
     const refusal = denied ? new GitHubAccessError(message) : new Error(message);
     if (envelope.success && envelope.data.errors?.length && !rateLimited(envelope.data.errors)) {
       lighterMayWork.set(refusal, 'untyped');
+      if (envelope.data.errors.some(error => namesType(error))) typeRefused.add(refusal);
     }
     throw refusal;
   }
@@ -190,6 +193,12 @@ const under = (path: (string | number)[], prefix: (string | number)[]) => prefix
 const onlyAdded = (error: unknown) => {
   const path = pathError.safeParse(error).data?.path;
   return Boolean(path && path[3] === 'nodes' && path[5] === 'content' && addedFields.includes(String(path[6])));
+};
+
+/** Whether an error names the issue type of a card: of the one at `index`, or of any. */
+const namesType = (error: unknown, index?: number) => {
+  const path = pathError.safeParse(error).data?.path;
+  return Boolean(path && path[6] === 'issueType' && onlyAdded(error) && (index === undefined || path[4] === index));
 };
 
 /** What a `null` parent of the Issue on the card at `index` of a page says. With errors on the page it may only have failed to
@@ -272,10 +281,10 @@ async function relation(name: (typeof connectionNames)[number], first: unknown, 
 const cardTypes = { ISSUE: 'Issue', DRAFT_ISSUE: 'DraftIssue', PULL_REQUEST: 'PullRequest', REDACTED: 'REDACTED' } as const;
 const stateCategories: Record<string, 'open' | 'closed'> = { OPEN: 'open', CLOSED: 'closed' };
 
-/** `unasked`: the content of this card comes from the query that does not ask for the issue type. An Issue whose type is not
+/** `typeRead`: whether the page brought the issue type of this card. Undefined when only the errors of the page can tell. An Issue whose type is not
  *  read gives only its type: nothing more is asked about it. */
 async function captureCard(row: z.infer<typeof card>, revision: string, read: (document: string, variables: object) => ReturnType<typeof query>,
-  errors: unknown[], index: number, unasked: boolean, types: readonly TypeMapping[], onLimit?: (limit: CaptureLimit) => void) {
+  errors: unknown[], index: number, typeRead: boolean | undefined, types: readonly TypeMapping[], onLimit?: (limit: CaptureLimit) => void) {
   const missingParent = nullParent(errors.filter(error => !onlyAdded(error)), index);
   const added = { type: { name: cardTypes[row.type] } as NonNullable<LifecycleItemV1['type']>, links: unknownLinks(), stateCategory: 'unknown' as const,
     milestones: { coverage: 'unknown' as const } };
@@ -309,7 +318,7 @@ async function captureCard(row: z.infer<typeof card>, revision: string, read: (d
     const issueType = z.object({ id: sourceIdentifier, name: z.string() }).safeParse(content.issueType).data;
     const typed = issueType && itemType(issueType.name, issueType.id);
     // REDACTED without an ID is a type that was not received, never "no type".
-    const unread = !typed && (unasked || content.issueType != null || failure(errors, [...cardPath(index), 'issueType']).failed);
+    const unread = !typed && (content.issueType != null || !(typeRead ?? !failure(errors, [...cardPath(index), 'issueType']).failed));
     added.type = typed || (unread ? { name: 'REDACTED' } : added.type);
   }
   // Only an Issue that was read, and is not archived, has the kind of its type. The other cards keep the one they had: a pull
@@ -462,26 +471,48 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     ?.projectV2?.items?.nodes;
   const nodeId = (node: unknown) => (node as { id?: unknown } | null)?.id;
   const contentOf = (node: unknown) => (node as { content?: unknown } | null | undefined)?.content;
-  /** One page of cards, and which of them come from a query that did not ask for the type. A token that cannot read the
-   *  type and the relations is asked as before they were read, and an answer too heavy to get without the relations. */
-  const readPage = async (): Promise<{ response: Answer; unasked: (index: number) => boolean }> => {
+  /** One page of cards, and whether it brought the type of each. A query that is refused or too heavy is asked without the
+   *  relations, and a refused one also without the type, as before they were read, when it is refused again. */
+  const readPage = async (): Promise<{ response: Answer; typeRead: (index: number) => boolean | undefined }> => {
     const variables = { owner, number: Number(number), after };
     const ask = (without?: Lighter) => read(projectQuery(Boolean(onExcluded), without), variables);
-    const asLight = async (without: Lighter) => ({ response: await ask(without), unasked: () => without === 'untyped' });
-    if (lighter) return asLight(lighter);
+    const byErrors = () => undefined;
+    const withoutType = async () => ({ response: await ask('untyped'), typeRead: () => false });
+    const withoutRelations = async (refused = false) => {
+      lighter = 'typed';
+      try { return { response: await ask('typed'), typeRead: byErrors }; }
+      catch (error) {
+        const next = lighterMayWork.get(error as Error);
+        // A query that is only too heavy is not lighter without the type, and would lose every Issue.
+        if (!next || (next === 'typed' && !refused)) throw error;
+        lighter = 'untyped';
+        return withoutType();
+      }
+    };
+    if (lighter) return lighter === 'untyped' ? withoutType() : withoutRelations();
     let response: Answer;
     try { response = await ask(); }
     catch (error) {
-      lighter = lighterMayWork.get(error as Error);
-      if (!lighter) throw error;
-      return asLight(lighter);
+      const next = lighterMayWork.get(error as Error);
+      if (!next) throw error;
+      if (!typeRefused.has(error as Error)) return withoutRelations(next === 'untyped');
+      lighter = 'untyped';
+      return withoutType();
     }
-    const extended = { response, unasked: () => false };
+    const extended = { response, typeRead: byErrors };
     // A refused field that cannot be null takes its Issue, and so its content, with it.
     const nodes = nodesOf(response) ?? [];
     const lost = response.errors.filter(onlyAdded).map(error => pathError.parse(error).path)
       .filter(path => !contentOf(nodes[path[4] as number]));
-    if (!lost.length || rateLimited(response.errors)) return extended;
+    // A type that is `null` beside an error that does not say what it is about may not have been sent. The same page without
+    // the relations can tell, at the cost of the one read that a lost Issue also takes.
+    const vague = response.errors.filter(error => !namesType(error));
+    const doubtful = nodes.some((node, index) => {
+      const { __typename, issueType } = (contentOf(node) ?? {}) as { __typename?: unknown; issueType?: unknown };
+      return __typename === 'Issue' && issueType == null && !(node as { isArchived?: unknown }).isArchived &&
+        failure(vague, [...cardPath(index), 'issueType']).failed;
+    });
+    if ((!lost.length && !doubtful) || rateLimited(response.errors)) return extended;
     const without = lost.some(path => path[6] === 'issueType') ? 'untyped' : 'typed';
     let old: Answer;
     try { old = await ask(without); }
@@ -493,9 +524,17 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
     if (!merged) return extended;
     const places = new Map(merged.flatMap((node, index) => typeof nodeId(node) === 'string' ? [[nodeId(node), index] as const] : []));
     const kept = new Set<number>();
-    for (const node of nodes) {
+    const typeOf = (node: unknown) => (contentOf(node) as { issueType?: unknown } | null | undefined)?.issueType;
+    /** The cards whose type the second answer gives, also when it is none. */
+    const settled = new Set<number>();
+    for (const [at, node] of merged.entries()) {
+      if (typeOf(node) !== undefined && !failure(old.errors, [...cardPath(at), 'issueType']).failed) settled.add(at);
+    }
+    for (const [index, node] of nodes.entries()) {
       const at = places.get(nodeId(node));
       if (at === undefined || !contentOf(node)) continue;
+      if (response.errors.some(error => namesType(error, index))) settled.delete(at);
+      if (settled.has(at)) (contentOf(node) as { issueType?: unknown }).issueType ??= typeOf(merged[at]);
       merged[at] = node;
       kept.add(at);
     }
@@ -507,7 +546,8 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
       return at === undefined ? { type: data.type } : { type: data.type, path: [...data.path.slice(0, 4), at, ...data.path.slice(5)] };
     });
     const errors = [...old.errors, ...moved];
-    return { response: { ...old, errors, partial: errors.length > 0 }, unasked: index => without === 'untyped' && !kept.has(index) };
+    return { response: { ...old, errors, partial: errors.length > 0 }, 
+      typeRead: index => settled.has(index) || (without === 'untyped' && !kept.has(index) ? false : undefined) };
   };
   do {
     let answer: Awaited<ReturnType<typeof readPage>>;
@@ -517,7 +557,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
       partial = true;
       break;
     }
-    const { response, unasked } = answer;
+    const { response, typeRead } = answer;
     const user = z.object({ login: z.string(), projectV2: project }).safeParse(response.data.user);
     if (!user.success || user.data.login.toLowerCase() !== owner.toLowerCase()) {
       if (first && response.partial) { partial = true; break; }
@@ -539,7 +579,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
         continue;
       }
       if (cards.has(row.data.id) || untyped.has(row.data.id)) { partial = true; continue; }
-      const captured = await captureCard(row.data, current.updatedAt, read, response.errors, index, unasked(index), types, onLimit);
+      const captured = await captureCard(row.data, current.updatedAt, read, response.errors, index, typeRead(index), types, onLimit);
       if (captured.unread) { untyped.set(row.data.id, captured); continue; }
       cards.set(row.data.id, captured);
       characters += snapshotJson(captured.item).length;
