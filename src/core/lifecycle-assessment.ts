@@ -169,6 +169,12 @@ function totals(raw: Assessment, practices: PracticeResult[]): Pick<Assessment, 
   };
 }
 
+const NOBODY: readonly string[] = [];
+/** Apart from its caller, whose functions outlive it: they would keep these texts, as long as the lists, for each feature. */
+function sortUnread(unread: UnreadText[]) {
+  const keys = new Map(unread.map(entry => [entry, JSON.stringify(entry)]));
+  unread.sort((a, b) => byCodePoint(keys.get(a)!, keys.get(b)!));
+}
 /** A document for the analyzer, with what was not read of it. */
 interface Part { role: Role; document?: ProjectedDocument; artifact: Artifact }
 
@@ -226,7 +232,14 @@ function captureIndex(snapshot: SourceSnapshotV1) {
     }
     return entries;
   };
-  return { cards, excluded, items, left, neverSeen, unplaced };
+  // The same list as a set, which the features share too: one each would be their number times its length.
+  const sets = new Map<readonly string[], ReadonlySet<string>>();
+  const setOf = (ids: readonly string[]) => {
+    let set = sets.get(ids);
+    if (!set) sets.set(ids, set = new Set(ids));
+    return set;
+  };
+  return { cards, excluded, items, left, neverSeen, unplaced, setOf };
 }
 
 async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV1, feature: FeatureChoice, index: ReturnType<typeof captureIndex>,
@@ -300,8 +313,11 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   }
 
   // The person who chose an item as the plan gave it its place.
-  const mayBelong = new Set(feature.unplaced?.filter(id => !memberIds.has(id) && id !== chosen));
-  unread.push(...index.unplaced(mayBelong.size === feature.unplaced?.length ? feature.unplaced : [...mayBelong]));
+  const unplaced = feature.unplaced ?? NOBODY;
+  const mayBelong = index.setOf(unplaced);
+  const placed = [...memberIds, ...chosen === undefined ? [] : [chosen]].some(id => mayBelong.has(id));
+  unread.push(...index.unplaced(!placed && mayBelong.size === unplaced.length ? unplaced
+    : [...mayBelong].filter(id => !memberIds.has(id) && id !== chosen)));
   const elsewhere = (id: string) => memberIds.has(id) || mayBelong.has(id);
 
   // What the capture left out. A named member is above; a named item that is not a member was left out by the person.
@@ -326,8 +342,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   }
   if (feature.parentUnknown) unread.push({ roles: MEMBER_ROLES, reason: 'parent-unknown', itemIds: [feature.id] });
   if (snapshot.schemaVersion === '1.0' && snapshot.coverage !== 'complete') unread.push({ roles: MEMBER_ROLES, reason: 'not-recorded', itemIds: [] });
-  const keys = new Map(unread.map(entry => [entry, JSON.stringify(entry)]));
-  unread.sort((a, b) => byCodePoint(keys.get(a)!, keys.get(b)!));
+  sortUnread(unread);
   parts.sort((a, b) => byCodePoint(a.artifact.path, b.artifact.path));
 
   const own = new Set([...members, ...chosen === undefined ? [] : [chosen]].map(id => `${itemPath(snapshot.source, id)}.md`));

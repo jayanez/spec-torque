@@ -358,3 +358,17 @@ test('the report gives the lines of a passage and counts the findings that it do
   assert.match(lifecycleReport(unread, 'en'), /\n- 1 finding of I1\.2 is not shown: text that was not read could contradict it\.\n/);
   assert.match(lifecycleReport(unread, 'es'), /\n- No se muestra 1 hallazgo de I1\.2: /);
 });
+
+test('a text that could not be read says nothing of its format, even with a mark', async () => {
+  const broken = observed('body', '{"type":"nonsense"}', 'adf-json');
+  const result = await assess(capture([item('1', 'requirement', undefined, [], broken, { id: 'format:body', coverage: 'unknown' })], providers[1]));
+  assert.deepEqual(result.unprovenFormats, []);
+  assert.ok(result.unread.some(entry => entry.fieldId === 'body' && entry.reason === 'unsupported'), JSON.stringify(result.unread));
+});
+
+test('501 documents without a plan are refused for their number, and no plan is blamed', async () => {
+  const ids = Array.from({ length: 501 }, (_, index) => String(index + 1));
+  const snapshot = capture(ids.map(id => item(id, 'requirement', undefined, [], body('Why.'))));
+  await assert.rejects(assessLifecycle(snapshot, defaultProfile(snapshot), [{ id: '1', items: ids.slice(1) }]),
+    (error: LimitError) => error instanceof LimitError && error.message === 'Feature 1: 501 documents; the analysis limit is 500.');
+});
