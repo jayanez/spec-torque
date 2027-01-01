@@ -546,7 +546,7 @@ export async function readPersonalGitHubProject(owner: string, number: string, l
       return at === undefined ? { type: data.type } : { type: data.type, path: [...data.path.slice(0, 4), at, ...data.path.slice(5)] };
     });
     const errors = [...old.errors, ...moved];
-    return { response: { ...old, errors, partial: errors.length > 0 }, 
+    return { response: { ...old, errors, partial: errors.length > 0 },
       typeRead: index => settled.has(index) || (without === 'untyped' && !kept.has(index) ? false : undefined) };
   };
   do {
