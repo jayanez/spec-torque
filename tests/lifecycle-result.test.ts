@@ -113,8 +113,8 @@ test('what was not read is named with its items, apart from what does not belong
   assert.deepEqual(assessmentGaps(result, 'en'), {
     incomplete: [
       'The plan "plan.md" was not read.',
-      '1 item not read (type not mapped, type "Risk"): "9"',
-      '1 item not read (type not mapped, type "Risk"), which the capture does not name',
+      '1 item not read (type not mapped, type "Risk"): "9". Map the type in the `types` of a source profile and capture again.',
+      '1 item not read (type not mapped, type "Risk"), which the capture does not name. Map the type in the `types` of a source profile and capture again.',
       'Acceptance criteria of 1 item not read (no permission): "K-2"',
       'Description of 2 items not read (not received): "K-1", "K-2"',
     ],
@@ -250,7 +250,7 @@ test('a scope of 500 items with two fields fits, and one that does not is refuse
   assert.equal(fits.documents.length, 500);
   const plan = { from: 'repository', path: 'plan.md', content: 'x' } as const;
   const run = assessLifecycle(snapshot, defaultProfile(snapshot), [{ id: '2' }, { ...feature, plan }]);
-  await assert.rejects(run, (error: LimitError) => error instanceof LimitError && /501 documents/.test(error.message));
+  await assert.rejects(run, (error: LimitError) => error instanceof LimitError && /^Feature 1: the plan does not fit: with it there are 501 documents; the analysis limit is 500\. Choose fewer items\.$/.test(error.message));
 });
 
 test('an assessment of an earlier capture has another identity, and one of the same text does not', async () => {
@@ -271,7 +271,7 @@ test('the captures of the three providers, in 1.0 and 1.1, give results that tak
     const features = defaultFeatures(snapshot);
     // The parents are in 1.1 only, so a 1.0 capture of these has one feature per item.
     assert.equal(features[0].id === snapshot.items[4].id, version === '-1.1', name);
-    const placed = new Set(features.flatMap(feature => [feature.id, ...feature.items ?? []]));
+    const placed = new Set(features.flatMap(feature => [feature.id, ...feature.items ?? [], ...feature.unplaced ?? []]));
     for (const { id } of snapshot.items) assert.ok(placed.has(id), `${name} ${id}`);
     for (const result of await assessLifecycle(snapshot, defaultProfile(snapshot), features)) {
       assert.equal(result.assessment.summary.score, null, name);
@@ -280,4 +280,81 @@ test('the captures of the three providers, in 1.0 and 1.1, give results that tak
       assert.doesNotMatch(lifecycleReport(result, language), /external\/|\{\{/, name);
     }
   }
+});
+
+test('a text whose format is not proven is assessed as HTML, and the result says so', async () => {
+  const markdown = '# Booking\n\n- FR-001: The system MUST store it within 2 seconds.';
+  const run = (...fields: Field[]) => assess(capture([item('1', 'requirement', undefined, [], observed('body', markdown, 'html'), ...fields)], providers[0]));
+  const mark = { id: 'format:body', coverage: 'unknown' } as const;
+  const [marked, proven] = [await run(mark), await run()];
+  assert.deepEqual(marked.unprovenFormats, [{ itemId: '1', fieldId: 'body' }]);
+  assert.deepEqual(assessmentGaps(marked, 'en').listed, ['Description of 1 item (read as HTML; the provider did not prove the format): "K-1"']);
+  assert.deepEqual(assessmentGaps(marked, 'es').listed, ['Descripción de 1 elemento (leído como HTML; el proveedor no probó el formato): "K-1"']);
+  assert.deepEqual(assessmentGaps(proven, 'en').listed, []);
+  assert.deepEqual([marked.assessment.practices, marked.assessment.summary, marked.unread], [proven.assessment.practices, proven.assessment.summary, proven.unread]);
+  assert.notEqual(marked.assessment.id, proven.assessment.id);
+  // Criteria are named as such, and a text that was not read has nothing to say of its format.
+  const criteria = await run(observed(AZURE_CRITERIA, 'Why.', 'html'), { id: 'format:' + AZURE_CRITERIA, coverage: 'unknown' });
+  assert.match(assessmentGaps(criteria, 'es').listed[0], /^Criterios de aceptación de 1 elemento \(leído como HTML/);
+  assert.match(lifecycleReport(marked, 'en'), /## Left out, or read with a caveat\n\n- Description of 1 item \(read as HTML/);
+});
+
+test('an item whose place is not known names its type and the ways out', async () => {
+  const open = (id: string): LifecycleItemV1 => ({ ...item(id, 'requirement', undefined, [], body('x')), links: { coverage: 'partial' as const, entries: [] } });
+  const gaps = async (entry: Unread, language: 'en' | 'es' = 'en') => assessmentGaps(await assess(capture([open('1')], undefined, [entry])), language).incomplete
+    .filter(line => !/plan|tasks|tareas/.test(line));
+  const risk: Unread = { reason: 'type-not-mapped', type: { name: 'Risk' }, itemIds: ['8', '9'], count: 2 };
+  assert.deepEqual(await gaps(risk), ['2 items not read (type not mapped, type "Risk"): "8", "9". They may belong to this feature. ' +
+    'Map the type in the `types` of a source profile and capture again, or choose the items of this feature by hand.']);
+  assert.deepEqual(await gaps(risk, 'es'), ['2 elementos sin leer (tipo sin asignar, tipo "Risk"): "8", "9". Pueden ser de esta feature. ' +
+    'Asigna el tipo en `types` de un perfil de fuente y captura de nuevo, o elige a mano los elementos de esta feature.']);
+  // No profile reads an item that did not arrive, or whose type has no name.
+  for (const entry of [{ reason: 'not-received', itemIds: ['9'], count: 1 }, { reason: 'type-not-mapped', itemIds: ['9'], count: 1 }] as Unread[])
+    assert.match((await gaps(entry))[0], /: "9"\. It may belong to this feature\. Choose the items of this feature by hand\.$/);
+  assert.match((await gaps({ ...risk, type: { name: 'REDACTED' } }))[0], /type not sent by the provider \(recorded as "REDACTED"\)/);
+  // One that a member names as its child has a place, so it is told apart from one of the same type that has none.
+  const placed = open('1');
+  placed.links = { coverage: 'partial', entries: [{ kind: 'child', name: 'child', target: '8' }] };
+  const both = assessmentGaps(await assess(capture([placed], undefined, [risk])), 'en').incomplete.filter(line => line.includes('Risk'));
+  assert.deepEqual(both.map(line => [/"[89]"/.exec(line)![0], line.includes('may belong')]).sort(), [['"8"', false], ['"9"', true]]);
+  // Chosen by hand, the feature is not incomplete for them: they are only listed.
+  const snapshot = capture([open('1')], undefined, [risk]);
+  const [chosen] = await assessLifecycle(snapshot, defaultProfile(snapshot), [{ id: '1' }]);
+  assert.deepEqual(assessmentGaps(chosen, 'en'), { incomplete: ['The plan is missing.', 'The tasks are missing.'],
+    listed: ['2 items not read (type not mapped, type "Risk"): "8", "9"'] });
+  // An item without a place that is chosen as the plan is the plan.
+  const planned = await assess(snapshot, { plan: { from: 'item', itemId: '9' } });
+  assert.deepEqual(planned.unread.map(entry => [entry.roles, entry.itemIds]), [[['plan'], ['9']], [['spec', 'tasks', 'context'], ['8']]]);
+});
+
+test('a parent that was not captured is called the parent, by its name when the capture has one', async () => {
+  const child = item('1', 'requirement', '10015', [], body('x'));
+  const second = item('2', 'requirement', '10015', [], body('x'));
+  const gap = async (snapshot: SourceSnapshotV1, language: 'en' | 'es' = 'en') => assessmentGaps(await assess(snapshot), language).incomplete.find(line => /Parent|Padre/.test(line));
+  assert.equal(await gap(capture([child, second], providers[1])), 'Parent of "K-1", "K-2" not read (not received): ID "10015"');
+  assert.equal(await gap(capture([child], providers[1]), 'es'), 'Padre de "K-1" sin leer (no recibido): ID "10015"');
+  // A card whose Issue could not be read has its title.
+  const { key: _, ...card } = item('10015', 'task', undefined, [], { id: 'state', coverage: 'unknown' });
+  assert.equal(await gap(capture([child, card])), 'Parent of "K-1" not read (not received): "Item 10015"');
+  assert.equal(await gap(capture([child, { ...card, key: 'repo#7' }])), 'Parent of "K-1" not read (not received): "repo#7"');
+});
+
+test('gaps of two types are two sentences, and an item without a mapped field says so', async () => {
+  const snapshot = capture([item('1', 'requirement', undefined, ['8', '9'], body('x')), item('3', 'decision', '1', [], body('x'))], undefined, [
+    { reason: 'type-not-mapped', type: { name: 'Risk' }, itemIds: ['8'], count: 1 }, { reason: 'type-not-mapped', type: { name: 'Goal' }, itemIds: ['9'], count: 1 }]);
+  const profile = defaultProfile(snapshot);
+  const [result] = await assessLifecycle(snapshot, { ...profile, fields: profile.fields.filter(field => field.itemKind !== 'decision') }, defaultFeatures(snapshot));
+  const { incomplete } = assessmentGaps(result, 'en');
+  assert.equal(incomplete.filter(line => line.includes('type not mapped')).length, 2);
+  assert.ok(incomplete.includes('No field is read for this kind of item: "K-3"'));
+  assert.ok(assessmentGaps(result, 'es').incomplete.includes('No se lee ningún campo de esta clase de elemento: "K-3"'));
+});
+
+test('the report gives the lines of a passage and counts the findings that it does not show', async () => {
+  const passage = (original: string) => assess(capture([item('1', 'requirement', undefined, [], observed('body', original, 'html'))]));
+  assert.match(lifecycleReport(await passage('<p>x</p>\n<p>The system\nMUST be fast.</p>'), 'en'), /\(`K-1` · `body` · `7` · 2–3\)/);
+  assert.match(lifecycleReport(await passage('<p>x</p>\n<p>The system MUST be fast.</p>'), 'en'), /\(`K-1` · `body` · `7` · 2\)/);
+  const unread = await assess(capture([item('1', 'requirement', undefined, [], observed('body', 'The system MUST store it.'), { id: AZURE_CRITERIA, coverage: 'unknown' })], providers[0]));
+  assert.match(lifecycleReport(unread, 'en'), /\n- 1 finding of I1\.2 is not shown: text that was not read could contradict it\.\n/);
+  assert.match(lifecycleReport(unread, 'es'), /\n- No se muestra 1 hallazgo de I1\.2: /);
 });

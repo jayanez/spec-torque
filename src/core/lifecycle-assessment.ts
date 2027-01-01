@@ -5,7 +5,7 @@ import { ConfirmationError, createConfirmation, type Confirmation, type Confirma
 import { render } from './i18n.js';
 import { LimitError } from './limits.js';
 import { definedId } from './line-start.js';
-import { ineligibleCard, redactedCard, undisclosedCard, unreadOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
+import { ineligibleCard, redactedCard, undisclosedCard, unprovenFormat, unreadOf, parentOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import type { SourceProfileV1 } from './lifecycle-profile.js';
 import {
   holdsPlanFields, itemPath, PROJECTION_VERSION, projectLifecycle, projectPlan, sourcePath,
@@ -17,6 +17,9 @@ import type { Artifact, Assessment, PracticeResult, Role } from './types.js';
 export interface FeatureChoice {
   id: string;
   items?: readonly string[];
+  /** Items that were not read and may belong to the feature, as nobody knows their place (`defaultFeatures`). A person who
+   *  chooses the items leaves it out. */
+  unplaced?: readonly string[];
   /** A repository plan is read by the host; one without content was not read. */
   plan?: { from: 'item'; itemId: string } | { from: 'repository'; path: string; content?: string };
   /** Nobody chose the items and the parent of `id` is not known, so text above it may be missing (`defaultFeatures`). */
@@ -28,6 +31,10 @@ export interface UnreadText {
   reason: 'partial' | 'unknown' | 'unsupported' | 'forbidden' | 'not-mapped' | 'not-recorded'
     | 'type-not-mapped' | 'outside-scope' | 'not-received' | 'limit' | 'parent-unknown';
   itemIds: string[]; fieldId?: string; path?: string; count?: number; type?: { name: string; id?: string };
+  /** The items come from `unplaced`: they may be no part of the feature. */
+  unplaced?: true;
+  /** The members that name the item as their parent. */
+  parentOf?: string[];
 }
 export interface IneligibleCard {
   itemId: string; reason: NonNullable<ReturnType<typeof ineligibleCard>>;
@@ -53,7 +60,9 @@ export interface LifecycleAssessment {
   documents: ProjectedDocument[];
   /** The lines outside the feature that a finding names as a definition. */
   outside: { path: string; line: number; origin: LineOrigin }[];
-  /** What a person reads to recognize the items that `ineligible` and `outside` name. */
+  /** The fields that were read as HTML because the provider did not prove their format. It changes no status or score. */
+  unprovenFormats: { itemId: string; fieldId: string }[];
+  /** What a person reads to recognize the items of the capture that `unread`, `ineligible` and `outside` name. */
   named: ProjectedDocument['display'][];
   /** The capture that was assessed. It is no part of the identity: a later capture with the same text gives the same one. */
   captured: { at: string; revision: SourceSnapshotV1['revision'] };
@@ -67,6 +76,7 @@ export interface AssessmentIdentity {
   plan: { from: 'item'; itemId: string; fields: FieldIdentity[] } | { from: 'repository'; path: string; hash: string | null } | null;
   unread: UnreadText[];
   ineligible: IneligibleCard[];
+  unprovenFormats: LifecycleAssessment['unprovenFormats'];
   outsideUnread: boolean;
   content: string;
 }
@@ -183,31 +193,61 @@ function unreadFields(document: ProjectedDocument, role: Role): UnreadText[] {
   });
 }
 
-async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV1, feature: FeatureChoice,
-  projected: ReadonlyMap<string, ProjectedDocument>, specDefinitions: ReturnType<typeof definitionsIn>,
-  cardDefinitions: ReadonlyMap<string, readonly string[]>): Promise<() => Promise<LifecycleAssessment>> {
+/** What every feature of a capture asks of it, indexed once by item. */
+function captureIndex(snapshot: SourceSnapshotV1) {
+  const { provider } = snapshot.source;
   // A card whose kind was not received is no item that was seen: its placeholder kind gives it no role.
-  const cards = new Set(snapshot.items.filter(item => undisclosedCard(snapshot.source.provider, item)).map(item => item.id));
+  const cards = new Map(snapshot.items.filter(item => undisclosedCard(provider, item)).map(item => [item.id, item]));
   // Decided here, so that no caller can skip it: a card that was read and cannot be part of a feature, however it was chosen.
   const excluded = new Map(snapshot.items.flatMap(item => {
-    const reason = ineligibleCard(snapshot.source.provider, item);
+    const reason = ineligibleCard(provider, item);
     return reason ? [[item.id, reason] as const] : [];
   }));
   const items = new Map(snapshot.items.filter(item => !cards.has(item.id)).map(item => [item.id, item]));
+  const left = (unreadOf(snapshot) ?? []).map(entry => ({ ...entry, itemIds: [...entry.itemIds].sort(byCodePoint) }));
+  const leftById = new Map(left.flatMap(entry => entry.itemIds.map(id => [id, entry] as const)));
+  const neverSeen = (itemId: string, roles: Role[]): UnreadText => {
+    const card = cards.get(itemId);
+    if (card) return { roles, itemIds: [itemId], reason: redactedCard(provider, card) ? 'forbidden' : 'not-received' };
+    const entry = leftById.get(itemId);
+    return { roles, reason: entry?.reason ?? 'not-received', itemIds: [itemId], ...entry?.type && { type: entry.type } };
+  };
+  // One entry per reason and type. Features share their list, so what it gives is kept too.
+  const groups = new Map<readonly string[], UnreadText[]>();
+  const unplaced = (ids: readonly string[]): UnreadText[] => {
+    let entries = groups.get(ids);
+    if (!entries) {
+      const byReason = new Map<string, UnreadText>();
+      for (const id of [...ids].sort(byCodePoint)) {
+        const entry = neverSeen(id, MEMBER_ROLES), key = JSON.stringify([entry.reason, entry.type]), group = byReason.get(key);
+        if (group) group.itemIds.push(id); else byReason.set(key, { ...entry, unplaced: true });
+      }
+      groups.set(ids, entries = [...byReason.values()]);
+    }
+    return entries;
+  };
+  return { cards, excluded, items, left, neverSeen, unplaced };
+}
+
+async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV1, feature: FeatureChoice, index: ReturnType<typeof captureIndex>,
+  projected: ReadonlyMap<string, ProjectedDocument>, specDefinitions: ReturnType<typeof definitionsIn>,
+  cardDefinitions: ReadonlyMap<string, readonly string[]>): Promise<() => Promise<LifecycleAssessment>> {
+  const { cards, excluded, items, left, neverSeen } = index;
   const featureId = itemPath(snapshot.source, feature.id);
-  const members = [...new Set([feature.id, ...feature.items ?? []])].sort(byCodePoint);
-  const left = unreadOf(snapshot) ?? [];
+  const memberIds = new Set([feature.id, ...feature.items ?? []]);
+  const members = [...memberIds].sort(byCodePoint);
   const asArtifact = (path: string, content: string, role: Role): Artifact =>
     ({ path, content, role, framework: 'generic', featureId, archived: false });
   const unread: UnreadText[] = [];
   const parts: Part[] = [];
   const identities: AssessmentIdentity['members'] = [];
-  const neverSeen = (itemId: string, roles: Role[]): UnreadText => {
-    if (cards.has(itemId)) return { roles, itemIds: [itemId], reason:
-      redactedCard(snapshot.source.provider, snapshot.items.find(item => item.id === itemId)) ? 'forbidden' : 'not-received' };
-    const entry = left.find(candidate => candidate.itemIds.includes(itemId));
-    return { roles, reason: entry?.reason ?? 'not-received', itemIds: [itemId], ...entry?.type && { type: entry.type } };
-  };
+  const children = new Map<string, string[]>();
+  for (const id of members) {
+    const parent = items.has(id) && !excluded.has(id) ? parentOf(items.get(id)!) : undefined;
+    if (parent?.coverage !== 'observed') continue;
+    const known = children.get(parent.id);
+    if (known) known.push(id); else children.set(parent.id, [id]);
+  }
 
   const chosen = feature.plan?.from === 'item' ? feature.plan.itemId : undefined;
   const chosenItem = chosen === undefined ? undefined : items.get(chosen);
@@ -219,7 +259,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     if (excluded.has(id)) continue;
     const item = items.get(id);
     if (!item) {
-      unread.push(neverSeen(id, MEMBER_ROLES));
+      unread.push({ ...neverSeen(id, MEMBER_ROLES), ...children.has(id) && { parentOf: children.get(id) } });
       identities.push([id, null, []]);
       continue;
     }
@@ -259,14 +299,21 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     plan = { from: 'item', itemId: chosen, fields };
   }
 
+  // The person who chose an item as the plan gave it its place.
+  const mayBelong = new Set(feature.unplaced?.filter(id => !memberIds.has(id) && id !== chosen));
+  unread.push(...index.unplaced(mayBelong.size === feature.unplaced?.length ? feature.unplaced : [...mayBelong]));
+  const elsewhere = (id: string) => memberIds.has(id) || mayBelong.has(id);
+
   // What the capture left out. A named member is above; a named item that is not a member was left out by the person.
   // Whether an item outside the feature may hold specification text that was not read, so that it may define any ID.
-  let outsideUnread = snapshot.items.some(item => !members.includes(item.id) && item.id !== chosen && !excluded.has(item.id) &&
+  let outsideUnread = snapshot.items.some(item => !elsewhere(item.id) && item.id !== chosen && !excluded.has(item.id) &&
     (cards.has(item.id) || roleOfKind[item.kind] === 'spec' && unreadFields(projected.get(item.id)!, 'spec').length > 0));
-  for (const id of [...cards].sort(byCodePoint)) if (!members.includes(id) && id !== chosen) unread.push(neverSeen(id, []));
+  for (const id of [...cards.keys()].sort(byCodePoint)) if (!elsewhere(id) && id !== chosen) unread.push(neverSeen(id, []));
   for (const entry of left) {
     const type = entry.type && { type: entry.type };
-    const others = entry.itemIds.filter(id => !members.includes(id) && id !== chosen).sort(byCodePoint);
+    const named = entry.itemIds.filter(id => !elsewhere(id) && id !== chosen);
+    // The list of the capture itself when it is whole, so that the features share it.
+    const others = named.length === entry.itemIds.length ? entry.itemIds : named;
     if (others.length) {
       unread.push({ roles: [], reason: entry.reason, itemIds: others, ...type });
       // An item of another scope or of a type that is not read is no specification of this capture.
@@ -279,13 +326,17 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   }
   if (feature.parentUnknown) unread.push({ roles: MEMBER_ROLES, reason: 'parent-unknown', itemIds: [feature.id] });
   if (snapshot.schemaVersion === '1.0' && snapshot.coverage !== 'complete') unread.push({ roles: MEMBER_ROLES, reason: 'not-recorded', itemIds: [] });
-  unread.sort((a, b) => byCodePoint(JSON.stringify(a), JSON.stringify(b)));
+  const keys = new Map(unread.map(entry => [entry, JSON.stringify(entry)]));
+  unread.sort((a, b) => byCodePoint(keys.get(a)!, keys.get(b)!));
   parts.sort((a, b) => byCodePoint(a.artifact.path, b.artifact.path));
 
   const own = new Set([...members, ...chosen === undefined ? [] : [chosen]].map(id => `${itemPath(snapshot.source, id)}.md`));
   const outside = specDefinitions.filter(definition => !own.has(definition.path));
   const refuse = (reason: string) => { throw new LimitError('analysis', `Feature ${feature.id}: ${reason}`); };
-  if (parts.length > 500) refuse(`${parts.length} documents; the analysis limit is 500.`);
+  // The limit is the analyzer's own, for local files too, so a plan counts like any other document.
+  if (parts.length > 500) refuse(parts.length === 501 && parts.some(part => part.role === 'plan')
+    ? 'the plan does not fit: with it there are 501 documents; the analysis limit is 500. Choose fewer items.'
+    : `${parts.length} documents; the analysis limit is 500.`);
   for (const { document, artifact } of parts) if (artifact.content.length > 1_000_000)
     refuse(`${document ? `item ${document.itemId}` : artifact.path} has a document of ${artifact.content.length} characters; the analysis limit is 1000000.`);
 
@@ -327,7 +378,7 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     // not known while its own specification is unread.
     const cited = new Set(specUnread ? [] : raw.findings.flatMap(({ code, params }) =>
       code === 'I2.3.undefined-reference' || code === 'I2.3.defined-outside-scope' ? [String(params!.id).toUpperCase()] : []));
-    const isChosen = (itemId: string) => members.includes(itemId) || itemId === chosen;
+    const isChosen = (itemId: string) => memberIds.has(itemId) || itemId === chosen;
     const defines = new Map<string, string[]>();
     for (const id of [...cited].sort(byCodePoint)) for (const itemId of cardDefinitions.get(id) ?? []) {
       if (isChosen(itemId)) continue;
@@ -337,10 +388,12 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
     const ineligible: IneligibleCard[] = [...excluded].filter(([itemId]) => isChosen(itemId) || defines.has(itemId))
       .sort(([a], [b]) => byCodePoint(a, b))
       .map(([itemId, reason]) => ({ itemId, reason, ...defines.has(itemId) && { defines: defines.get(itemId) } }));
+    const unprovenFormats = parts.flatMap(({ document }) => document?.fields.filter(field => field.read && unprovenFormat(items.get(document.itemId), field.fieldId))
+      .map(({ fieldId }) => ({ itemId: document.itemId, fieldId })) ?? []);
     const identity: AssessmentIdentity = {
       projection: PROJECTION_VERSION, engine: ENGINE_VERSION, rubric: RUBRIC_VERSION,
       source: { provider: snapshot.source.provider, origin: snapshot.source.origin, projectId: snapshot.source.projectId },
-      scope: snapshot.scope, feature: featureId, members: identities, plan, unread, ineligible, outsideUnread, content: raw.id,
+      scope: snapshot.scope, feature: featureId, members: identities, plan, unread, ineligible, unprovenFormats, outsideUnread, content: raw.id,
     };
     const notEvaluated: NotEvaluated = { quotes: 0, codeBlocks: 0, headings: 0 };
     for (const { artifact } of parts) {
@@ -364,9 +417,11 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
       unread,
       ineligible,
       withheld,
+      unprovenFormats,
       notEvaluated,
       outside: outsideOrigins,
-      named: [...new Set([...ineligible.map(card => card.itemId), ...outsideOrigins.map(({ origin }) => origin.itemId)])].map(id => projected.get(id)!.display),
+      named: [...new Set([...unread.flatMap(entry => entry.parentOf || entry.roles.length === 0 || entry.unplaced ? entry.itemIds : []),
+        ...ineligible.map(card => card.itemId), ...outsideOrigins.map(({ origin }) => origin.itemId)])].flatMap(id => projected.get(id)?.display ?? []),
       captured: { at: snapshot.capturedAt, revision: snapshot.revision },
       documents: parts.flatMap(part => part.document ? [part.document] : []),
       ...repositoryPlan && { repositoryPlan },
@@ -400,8 +455,9 @@ export async function assessLifecycle(snapshot: SourceSnapshotV1, profile: Sourc
       if (cards) cards.push(item.id); else cardDefinitions.set(id, [item.id]);
     }
   }
+  const index = captureIndex(snapshot);
   const runs = [];
-  for (const feature of features) runs.push(await assessFeature(snapshot, profile, feature, projected, specDefinitions, cardDefinitions));
+  for (const feature of features) runs.push(await assessFeature(snapshot, profile, feature, index, projected, specDefinitions, cardDefinitions));
   const results = [];
   for (const run of runs) results.push(await run());
   return results;

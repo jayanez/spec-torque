@@ -455,7 +455,7 @@ test('10. what changes the assessment changes its identity, and nothing else doe
   const id = async (snapshot = base, choice = feature, mappings = profile) => (await assess(snapshot, choice, mappings)).assessment.id;
   const first = await id();
   const result = await assess(base);
-  assert.deepEqual(Object.keys(result.identity), ['projection', 'engine', 'rubric', 'source', 'scope', 'feature', 'members', 'plan', 'unread', 'ineligible', 'outsideUnread', 'content']);
+  assert.deepEqual(Object.keys(result.identity), ['projection', 'engine', 'rubric', 'source', 'scope', 'feature', 'members', 'plan', 'unread', 'ineligible', 'unprovenFormats', 'outsideUnread', 'content']);
   const withBody = (make: (f: Field & { coverage: 'observed' }) => Field): SourceSnapshotV1 => ({ ...base, items: base.items.map(i => i.id !== 'booking' ? i
     : { ...i, fields: i.fields.map(f => f.id === 'body' && f.coverage === 'observed' ? make(f) : f) }) });
   const elsewhere = { ...source, projectId: 'PVT_y' };
@@ -524,7 +524,7 @@ test('13. a scope fits the analysis limits, or is refused with its reason', asyn
   const [all] = await assessLifecycle(capture(many), profile, [choice]);
   assert.equal(all.documents.length, 500);
   await assert.rejects(assessLifecycle(capture(many), profile, [{ ...choice, plan: { from: 'repository', path: 'plan.md', content: planText } }]),
-    { name: 'LimitError', message: 'Feature i0: 501 documents; the analysis limit is 500.' });
+    { name: 'LimitError', message: 'Feature i0: the plan does not fit: with it there are 501 documents; the analysis limit is 500. Choose fewer items.' });
   const fields = Array.from({ length: 11 }, (_, i) => `f${i}`);
   const big = item('big', 'requirement', ...fields.map(id => value(id, 'markdown', 'word '.repeat(19_000))));
   const mappings = profileOf(fields.map(id => mapping('requirement', id, 'requirement')));

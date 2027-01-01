@@ -102,7 +102,7 @@ A person can choose the items of a feature and its plan. Until then ([#488](http
 
 - A feature is the nearest specification (an epic or a feature) above its items. An item with none above is its own feature, with what is under it. There is no plan.
 - A parent that the capture names and does not hold is the feature of its children, and counts as unread. A child that only its parent names is a member, unread too.
-- An item that was not read, or a card without access, whose place is not known is a member of each feature whose children are not all known: one with an unread member, or a member whose links were not read in full. Jira never sends all the links of an issue, so there it is a member of every feature. An item outside the scope is a member only if a member names it as a child.
+- An item that was not read, or a card without access, whose place is not known may belong to each feature whose children are not all known, and leaves it incomplete: one with an unread member, or a member whose links were not read in full. Jira never sends all the links of an issue, so there it leaves every feature incomplete. Mapping its type and capturing again, or choosing the items of the feature by hand, solves it. An item outside the scope is a member only if a member names it as a child.
 - A pull request or an archived card is in no feature. What is under it belongs to what is above it.
 
 The default profile reads the description of every kind of item and the acceptance criteria that the capture holds. A description that a capture never recorded is unread. Titles are shown and not assessed, so a task with only a title makes the tasks present and gives no evidence, as a blank `tasks.md` does.

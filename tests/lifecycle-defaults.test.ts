@@ -58,11 +58,11 @@ test('a parent that the capture names and does not hold keeps its children toget
   assert.deepEqual(chosen.unread, []);
 });
 
-test('an item that was not read, whose place nobody knows, is a member of each feature that may hold it', () => {
+test('an item that was not read, whose place nobody knows, may belong to each feature whose children are not all known', () => {
   const left = [missed('type-not-mapped', 'risk'), missed('outside-scope', 'far')];
   // The links of the first feature were read in full, so it does not have the item; those of the second were not.
   const items = [item('a', 'specification', undefined, ['s']), item('s', 'requirement', 'a', closed), item('b', 'specification')];
-  assert.deepEqual(defaultFeatures(capture(items, left)), [{ id: 'a', items: ['s'] }, { id: 'b', items: ['risk'] }]);
+  assert.deepEqual(defaultFeatures(capture(items, left)), [{ id: 'a', items: ['s'] }, { id: 'b', unplaced: ['risk'] }]);
 });
 
 test('a parent that is not known makes the result say so, unless a person chose the items', async () => {
@@ -104,12 +104,12 @@ test('pull requests and archived cards are in no default feature, and do not cut
   assert.deepEqual(defaultFeatures(capture([top, github('s', 'requirement', 'old', closed, text('body', 'x'))], [], 'github-projects')), [{ id: 's' }]);
 });
 
-test('a card without access is a member where its place is not known, and is never a feature', () => {
+test('a card without access may belong to a feature where its place is not known, and is never a feature', () => {
   const card: LifecycleItemV1 = { ...item('card', 'task', { coverage: 'forbidden' }), coverage: 'unknown',
     fields: [{ id: 'content-id', coverage: 'forbidden' }, { id: 'body', coverage: 'forbidden' }] };
   const whole = github('a', 'specification', undefined, closed, text('body', 'x'));
   const open = github('b', 'specification', undefined, undefined, text('body', 'x'));
-  assert.deepEqual(defaultFeatures(capture([whole, open, card], [], 'github-projects')), [{ id: 'a' }, { id: 'b', items: ['card'] }]);
+  assert.deepEqual(defaultFeatures(capture([whole, open, card], [], 'github-projects')), [{ id: 'a' }, { id: 'b', unplaced: ['card'] }]);
 });
 
 test('a 1.0 capture has the parents that GitHub recorded, and says that it did not record what it left out', async () => {
@@ -149,4 +149,20 @@ test('a description that an old capture never recorded is unread, not absent', a
   const snapshot = capture([item('1', 'requirement', undefined, closed, text(azure, 'The system MUST store it.'))]);
   const [result] = await assessLifecycle(snapshot, defaultProfile(snapshot), defaultFeatures(snapshot));
   assert.deepEqual(result.unread, [{ roles: ['spec'], reason: 'unknown', itemIds: ['1'], fieldId: 'body' }]);
+});
+
+test('only a child link places an item, and what the item says of its parent prevails over it', () => {
+  const related = item('a', 'specification', undefined, closed);
+  related.links!.entries.push({ kind: 'related', name: 'relates to', target: 's' }, { kind: 'blocks', name: 'blocks', target: 's' });
+  assert.deepEqual(defaultFeatures(capture([related, item('s', 'requirement', undefined, closed)])), [{ id: 'a' }, { id: 's' }]);
+  const items = [item('a', 'specification', undefined, ['s']), item('b', 'specification', undefined, closed), item('s', 'requirement', 'b', closed)];
+  for (const order of [items, [...items].reverse()])
+    assert.deepEqual(defaultFeatures(capture(order)).find(feature => feature.items), { id: 'b', items: ['s'] });
+});
+
+test('the items without a place are held once, whatever the number of features', () => {
+  const left = Array.from({ length: 5_000 }, (_, index) => `u${index}`);
+  const features = defaultFeatures(capture(['a', 'b', 'c'].map(id => item(id, 'requirement')), [missed('type-not-mapped', ...left)]));
+  assert.equal(features[0].unplaced!.length, 5_000);
+  assert.ok(features.every(feature => feature.unplaced === features[0].unplaced && !feature.items));
 });

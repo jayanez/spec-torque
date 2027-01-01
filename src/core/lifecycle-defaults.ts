@@ -37,8 +37,8 @@ export function defaultProfile(snapshot: SourceSnapshotV1): SourceProfileV1 {
 /**
  * The features of a capture, in its order: each one is the nearest specification above its items, and an item with none
  * above is its own. What was not read stays in: a parent that the capture names and does not hold is the feature of its
- * children, a child that only its parent names is a member, and an item whose place is not known is a member of every
- * feature whose children are not all known. A pull request or an archived card is in none.
+ * children, a child that only its parent names is a member, and an item whose place is not known goes in `unplaced` of every
+ * feature whose children are not all known, in one list that they share. A pull request or an archived card is in none.
  */
 export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
   const { provider } = snapshot.source;
@@ -81,14 +81,13 @@ export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
     if (above.has(id)) features.get(featureOf(id))?.add(id); else unplaced.push(id);
   }
   const childrenKnown = (id: string) => { const item = read.get(id); return item !== undefined && linksOf(item).coverage === 'observed'; };
-  for (const members of features.values()) if (![...members].every(childrenKnown)) for (const id of unplaced) members.add(id);
-
   return [...features].map(([id, members]) => {
+    const mayHoldMore = unplaced.length > 0 && ![...members].every(childrenKnown);
     members.delete(id);
     const item = read.get(id);
     // A 1.0 capture that is not complete already says that it did not record what it left out.
     const parentUnknown = snapshot.schemaVersion === '1.1' && item !== undefined && item.kind !== 'specification' && !above.has(id) &&
       parentOf(item).coverage !== 'absent';
-    return { id, ...members.size && { items: [...members] }, ...parentUnknown && { parentUnknown } };
+    return { id, ...members.size && { items: [...members] }, ...mayHoldMore && { unplaced }, ...parentUnknown && { parentUnknown } };
   });
 }

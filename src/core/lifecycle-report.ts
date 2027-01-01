@@ -48,39 +48,59 @@ const namesOf = (result: LifecycleAssessment) =>
   new Map([...result.documents.map(document => document.display), ...result.named].map(({ itemId, key }) => [itemId, key ?? itemId]));
 
 /**
- * Why a result has no total or an unknown practice, and what was left out without moving it, one sentence each. `show`
+ * Why a result has no total or an unknown practice, and what moves neither: what was left out, and the fields read as HTML
+ * without proof of their format. One sentence each. `show`
  * writes a name that comes from the provider.
  */
 export function assessmentGaps(result: LifecycleAssessment, language: Language, show: (name: string) => string = snapshotJson): { incomplete: string[]; listed: string[] } {
   const names = namesOf(result);
+  const titles = new Map(result.named.map(({ itemId, title }) => [itemId, title]));
   const name = (id: string) => show(names.get(id) ?? id);
   const criteria = new Set(result.documents.flatMap(document => document.fields.filter(field => field.role === 'criteria').map(field => field.fieldId)));
   const fieldName = (id: string) => id === DESCRIPTION ? t(language, 'lifecycle.assessment.unread.description')
     : criteria.has(id) ? t(language, 'lifecycle.assessment.unread.criteria') : t(language, 'lifecycle.assessment.unread.other', { field: show(id) });
-  const sentence = ({ reason, itemIds, fieldId, path, count, type }: UnreadText): string => {
+  const sentence = ({ reason, itemIds, fieldId, path, count, type, parentOf }: UnreadText): string => {
     if (reason === 'not-recorded') return t(language, 'lifecycle.assessment.unread.notRecorded');
     if (reason === 'parent-unknown') return t(language, 'lifecycle.assessment.unread.parent', { item: itemIds.map(name).join(', ') });
     if (path !== undefined) return t(language, 'lifecycle.assessment.unread.plan', { path: show(path) });
     const items = itemIds.map(name).join(', ');
     if (reason === 'not-mapped' && fieldId === undefined) return t(language, 'lifecycle.assessment.unread.noFields', { items });
     const why = t(language, reasonKeys[reason]);
-    const words = { reason: type ? t(language, 'lifecycle.assessment.unread.type', { reason: why, type: show(type.name) }) : why };
+    // REDACTED is a type that was not sent, and the name that a profile maps.
+    const words = { reason: !type ? why : t(language, 'lifecycle.assessment.unread.type', { reason: why, type: type.name === 'REDACTED'
+      ? t(language, 'lifecycle.notRead.typeNotSentAs', { type: show(type.name) }) : t(language, 'lifecycle.notRead.type', { type: show(type.name) }) }) };
     if (fieldId !== undefined) return t(language, 'lifecycle.assessment.unread.field', { ...words, field: fieldName(fieldId), count: itemIds.length, items });
+    if (parentOf) {
+      const [id] = itemIds, known = names.get(id) !== id ? names.get(id) : undefined;
+      const readable = known ?? titles.get(id);
+      return t(language, 'lifecycle.assessment.unread.parentNotRead', { ...words, items: parentOf.map(name).join(', '),
+        parent: readable === undefined ? `ID ${show(id)}` : show(readable) });
+    }
     if (itemIds.length) return t(language, 'lifecycle.assessment.unread.items', { ...words, count: itemIds.length, items });
     return count === undefined ? t(language, 'lifecycle.assessment.unread.unknownCount', words)
       : t(language, 'lifecycle.assessment.unread.unnamed', { ...words, count });
   };
+  /** The sentence, and how a person can complete the feature when an item that nobody read may be part of it. */
+  const withWayOut = (entry: UnreadText): string => {
+    const mappable = entry.reason === 'type-not-mapped' && entry.type !== undefined;
+    if (!mappable && !entry.unplaced) return sentence(entry);
+    return [sentence(entry) + '.', ...entry.unplaced ? [t(language, 'lifecycle.assessment.unread.unplaced', { count: entry.itemIds.length })] : [],
+      t(language, !entry.unplaced ? 'lifecycle.assessment.unread.mapType' : mappable ? 'lifecycle.assessment.unread.mapOrChoose' : 'lifecycle.assessment.unread.choose')].join(' ');
+  };
   // One sentence for the same gap of several items.
   const groups = new Map<string, UnreadText>();
   for (const entry of result.unread) {
-    const key = JSON.stringify([!entry.roles.length, entry.reason, entry.fieldId, entry.path, entry.type, entry.count, !entry.itemIds.length]);
+    const key = JSON.stringify([!entry.roles.length, entry.reason, entry.fieldId, entry.path, entry.type, entry.count, !entry.itemIds.length, entry.unplaced, entry.parentOf]);
     const group = groups.get(key);
     groups.set(key, group ? { ...group, itemIds: [...new Set([...group.itemIds, ...entry.itemIds])] } : entry);
   }
   const entries = [...groups.values()];
+  const asHtml = new Map<string, string[]>();
+  for (const { itemId, fieldId } of result.unprovenFormats) asHtml.set(fieldId, [...asHtml.get(fieldId) ?? [], itemId]);
   return {
-    incomplete: [...result.missing.map(role => t(language, missingKeys[role])), ...entries.filter(entry => entry.roles.length).map(sentence)],
+    incomplete: [...result.missing.map(role => t(language, missingKeys[role])), ...entries.filter(entry => entry.roles.length).map(withWayOut)],
     listed: [
+      ...[...asHtml].map(([fieldId, ids]) => t(language, 'lifecycle.assessment.unprovenFormat', { field: fieldName(fieldId), count: ids.length, items: ids.map(name).join(', ') })),
       ...entries.filter(entry => !entry.roles.length).map(sentence),
       ...result.ineligible.map(({ itemId, reason, defines }) => {
         const line = t(language, ineligibleKeys[reason], { item: name(itemId) });
