@@ -6,6 +6,7 @@ import { reviewLifecycleItem } from '../src/core/lifecycle-review.js';
 import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
 import { isBlank, missingFields } from '../src/web/capture-model.js';
+import { azureProcess } from './azure-process.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const azure = { provider: 'azure-devops', tenant: 'sandbox', project: 'Lab', area: 'Lab\\Booking',
@@ -19,6 +20,8 @@ test('Azure sends one bounded batch, retains HTML and revisions, and excludes ou
     assert.equal(options?.redirect, 'manual');
     assert.equal(new Headers(options?.headers).get('authorization'), 'Bearer mock');
     if (String(input).includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+    const process = azureProcess(input);
+    if (process) return process;
     assert.equal(String(input), 'https://dev.azure.com/sandbox/' + projectId + '/_apis/wit/workitemsbatch?api-version=7.2-preview.1');
     assert.deepEqual(JSON.parse(String(options?.body)), { ids: [4, 5, 6], $expand: 'Relations', errorPolicy: 'Omit' });
     const row = { id: 4, rev: 7, fields: {
@@ -47,6 +50,8 @@ test('criteria that Azure leaves out are empty where the type has the field, and
   const fetcher: typeof fetch = async input => {
     const url = new URL(String(input));
     if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+    const process = azureProcess(input);
+    if (process) return process;
     if (url.pathname.includes('/workitemtypes/')) { asked.push(url.pathname); return answer(); }
     const row = (id: number, type: string) => ({ id, rev: 1, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': azure.area,
       'System.WorkItemType': type, 'System.Title': 'Reservas', 'System.State': 'New', 'System.Description': '<p>Texto</p>' } });
@@ -108,7 +113,7 @@ test('Jira keeps ADF and stable IDs, including an issue whose key changed', asyn
   assert.notEqual(withoutKind.coverage, 'complete');
 });
 
-test('Jira reads stories and tasks by their English or Spanish type name, and no other type', async () => {
+test('Jira reads stories, bugs and tasks by their English or Spanish type name, and no other type without its level', async () => {
   const types = [['Story', false], ['Historia', false], ['Historia de usuario', false], ['Task', false], ['Tarea', false],
     ['Subtarea', true], ['Error', false], ['Epic', false], ['Historia', true]] as const;
   const fetcher: typeof fetch = async input => {
@@ -124,7 +129,7 @@ test('Jira reads stories and tasks by their English or Spanish type name, and no
   const capture = await readLifecycleProvider({ ...jira, ids: types.map((_, index) => 'LAB-' + (index + 1)) },
     { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' }, fetcher);
   assert.deepEqual(capture.items.map(item => [item.key, item.kind]), [['LAB-1', 'requirement'], ['LAB-2', 'requirement'],
-    ['LAB-3', 'requirement'], ['LAB-4', 'task'], ['LAB-5', 'task'], ['LAB-6', 'task'], ['LAB-9', 'task']]);
+    ['LAB-3', 'requirement'], ['LAB-4', 'task'], ['LAB-5', 'task'], ['LAB-6', 'task'], ['LAB-7', 'requirement'], ['LAB-9', 'task']]);
   assert.equal(capture.coverage, 'partial');
 });
 
@@ -143,6 +148,8 @@ const described = {
       return readLifecycleProvider({ ...azure, ids: ['4', '5'], language }, { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, async input => {
         const url = String(input);
         if (url.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+        const process = azureProcess(url);
+        if (process) return process;
         if (url.includes('/workitemtypes/')) { asked.push(decodeURIComponent(url.split('/workitemtypes/')[1])); return definition(); }
         return Response.json({ value: [
           row(4, 'User Story', own, [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/5' }]),
@@ -261,7 +268,7 @@ test('an Azure description written in Markdown is kept as Markdown', async () =>
     [flag(null), 'html'], [flag('bad'), 'html'], [null, 'html'], ['bad', 'html'], [undefined, 'html']] as const) {
     const rows = { 'System.Description': '**MUST** hold' };
     const capture = await readLifecycleProvider({ ...azure, ids: ['4'] }, { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, async input => String(input).includes('/_apis/projects/')
-      ? Response.json({ id: projectId, name: 'Lab' }) : Response.json({ value: [{ id: 4, rev: 1, multilineFieldsFormat: declared,
+      ? Response.json({ id: projectId, name: 'Lab' }) : azureProcess(input) ?? Response.json({ value: [{ id: 4, rev: 1, multilineFieldsFormat: declared,
         fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story', 'System.Title': 'Booking', 'System.State': 'New', [source.field]: '<p>Text</p>', ...rows } }] }));
     const field = capture.items[0].fields.find(entry => entry.id === 'body');
     assert.ok(field?.coverage === 'observed', 'the description is read');
@@ -291,7 +298,7 @@ test('a credentials redirect is never followed or exposed in an error', async ()
 test('an Azure selection larger than a snapshot is cut only for a caller that is told', async () => {
   const ids = Array.from({ length: 12 }, (_, index) => String(index + 1));
   const fetcher: typeof fetch = async input => String(input).includes('/_apis/projects/') ? Response.json({ id: projectId, name: 'Lab' })
-    : Response.json({ value: ids.map(id => ({ id: Number(id), rev: 1, fields: { 'System.TeamProject': 'Lab',
+    : azureProcess(input) ?? Response.json({ value: ids.map(id => ({ id: Number(id), rev: 1, fields: { 'System.TeamProject': 'Lab',
       'System.AreaPath': azure.area, 'System.WorkItemType': 'User Story', 'System.Title': 'Booking', 'System.State': 'New',
       'Microsoft.VSTS.Common.AcceptanceCriteria': 'x'.repeat(100_000) },
       relations: id === '1' ? [{ rel: 'System.LinkTypes.Dependency-Reverse', url: 'https://example.invalid/_apis/wit/workItems/12' }] : [] })) });
@@ -321,6 +328,8 @@ test('Azure validates and applies a revision-guarded criteria update and verifie
     if (url.pathname.endsWith('/connectionData')) return authorized
       ? Response.json({ authenticatedUser: { id: effectiveActor } }) : new Response('private response', { status: 401 });
     if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+    const process = azureProcess(input);
+    if (process) return process;
     if (options?.method === 'PATCH') {
       assert.equal(url.pathname, '/sandbox/' + projectId + '/_apis/wit/workitems/4');
       assert.equal(new Headers(options.headers).get('content-type'), 'application/json-patch+json');

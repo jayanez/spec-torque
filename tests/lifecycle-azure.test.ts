@@ -14,6 +14,7 @@ import { describeMissingAccess } from '../src/node/lifecycle-sync-confirm.js';
 import { transport } from '../src/node/lifecycle-transport.js';
 import { lifecycleImpact } from '../src/core/lifecycle-impact.js';
 import { itemReading, missingFields, summarize } from '../src/web/capture-model.js';
+import { azureProcess } from './azure-process.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const actor = '41186335-61ee-46a1-b5af-6f7a244add04';
@@ -45,6 +46,8 @@ function provider({ rows = ids => ids.map(id => row(id)), batch, definition }: O
   const fetcher: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
     if (url.pathname.includes('/_apis/projects/')) return Response.json({ id: projectId, name: 'Lab' });
+    const process = azureProcess(input);
+    if (process) return process;
     if (url.pathname.endsWith('/connectionData')) return Response.json({ authenticatedUser: { id: actor } });
     if (url.pathname.includes('/workitemtypes/')) {
       definitions.push(url.pathname.split('/workitemtypes/')[1] + url.search);

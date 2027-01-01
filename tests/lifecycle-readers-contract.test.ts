@@ -7,6 +7,7 @@ import { azureItems } from '../src/node/lifecycle-discover.js';
 import { readLifecycleProvider } from '../src/node/lifecycle-read.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 import { itemReading, summarize } from '../src/web/capture-model.js';
+import { azureProcess } from './azure-process.js';
 
 const projectId = 'c9743f14-119f-4f66-95a7-18812c303e18';
 const criteria = 'Microsoft.VSTS.Common.AcceptanceCriteria';
@@ -21,7 +22,7 @@ const azureRow = (id: number, type = 'User Story', relations?: object[], fields:
 
 function readAzure(ids: string[], rows: unknown[], onLimit?: (limit: CaptureLimit) => void) {
   return readLifecycleProvider({ ...azure, ids }, { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, async input =>
-    String(input).includes('/_apis/projects/') ? Response.json({ id: projectId, name: 'Lab' }) : Response.json({ value: rows }), onLimit);
+    String(input).includes('/_apis/projects/') ? Response.json({ id: projectId, name: 'Lab' }) : azureProcess(input) ?? Response.json({ value: rows }), onLimit);
 }
 
 const document = (text: string) => ({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
@@ -105,12 +106,12 @@ test('an Azure remote link or hyperlink keeps its whole address, and a remote pr
 });
 
 test('Azure names what it was asked for and did not capture, with a null entry in the batch', async () => {
-  const capture = await readAzure(['4', '5', '6', '7'], [azureRow(4), null, azureRow(5, 'Bug'),
+  const capture = await readAzure(['4', '5', '6', '7'], [azureRow(4), null, azureRow(5, 'Impediment'),
     azureRow(6, 'User Story', undefined, { 'System.AreaPath': 'Lab' })]);
   assert.deepEqual(capture.items.map(entry => entry.id), ['4']);
   assert.equal(capture.coverage, 'partial');
   assert.deepEqual(capture.unread, [
-    { reason: 'type-not-mapped', type: { name: 'Bug' }, count: 1, itemIds: ['5'] },
+    { reason: 'type-not-mapped', type: { name: 'Impediment' }, count: 1, itemIds: ['5'] },
     { reason: 'outside-scope', count: 1, itemIds: ['6'] },
     { reason: 'not-received', count: 1, itemIds: ['7'] },
   ]);
@@ -137,7 +138,7 @@ test('500 items fit in a snapshot with what 1.1 adds', async () => {
   let calls = 0;
   const capture = await readLifecycleProvider({ ...azure, ids }, { SPECTORQUE_AZURE_ACCESS_TOKEN: 'mock' }, async input =>
     String(input).includes('/_apis/projects/') ? Response.json({ id: projectId, name: 'Lab' })
-      : Response.json({ value: rows.slice(calls++ * 200, calls * 200) }));
+      : azureProcess(input) ?? Response.json({ value: rows.slice(calls++ * 200, calls * 200) }));
   assert.equal(capture.items.length, 500);
   assert.ok(Buffer.byteLength(snapshotJson(capture)) <= LIFECYCLE_SNAPSHOT_LIMIT);
 });
@@ -232,11 +233,11 @@ test('Jira gives no type to an unread issue whose type it did not send', async (
 test('Jira names what it was asked for and did not capture, by the identifier that was requested', async () => {
   const capture = await readJira(['LAB-1', 'LAB-2', 'LAB-3', 'LAB-4'], {
     'LAB-1': jiraIssue('1'),
-    'LAB-2': jiraIssue('2', {}, { id: '10000', name: 'Bug', subtask: false }),
+    'LAB-2': jiraIssue('2', {}, { id: '10000', name: 'Improvement', subtask: false }),
     'LAB-3': jiraIssue('3', { project: { id: '11' } }),
   });
   assert.deepEqual(capture.unread, [
-    { reason: 'type-not-mapped', type: { name: 'Bug', id: '10000' }, count: 1, itemIds: ['LAB-2'] },
+    { reason: 'type-not-mapped', type: { name: 'Improvement', id: '10000' }, count: 1, itemIds: ['LAB-2'] },
     { reason: 'outside-scope', count: 1, itemIds: ['LAB-3'] },
     { reason: 'not-received', count: 1, itemIds: ['LAB-4'] },
   ]);

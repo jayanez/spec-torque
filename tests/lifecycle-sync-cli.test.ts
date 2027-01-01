@@ -99,6 +99,32 @@ for (const language of ['en', 'es'] as const) {
   });
 }
 
+test('--apply rereads a type that only the profile maps, and refuses it without the mapping', async t => {
+  const { cli, reconcile, directory, stored, writes } = await lab(t, '4');
+  const [state, profilePath, desiredPath] = ['state.json', 'profile.json', 'desired.json'].map(name => join(directory, name));
+  await writeFile(state, JSON.stringify({ ...await stored(), type: 'Riesgo' }));
+  const plain = await readFile(profilePath, 'utf8');
+  const mapped = JSON.stringify({ ...JSON.parse(plain), schemaVersion: '1.1', types: [{ type: { name: 'Riesgo' }, kind: 'requirement' }] });
+  await writeFile(profilePath, mapped);
+  const capture = await cli(['lifecycle-read', 'azure-devops', '--profile', 'profile.json']);
+  assert.equal(capture.code, 0, capture.err);
+  await writeFile(join(directory, 'base.json'), capture.out);
+  const base = JSON.parse(capture.out);
+  const [{ fields }] = JSON.parse(await readFile(desiredPath, 'utf8')).items;
+  await writeFile(desiredPath, JSON.stringify({ ...base, mode: 'hybrid', items: [{ ...base.items[0], fields }] }));
+  const answer = (shown: string, asked: number) => asked < 2 ? `accept ${asked + 1}` : lastDigest(shown);
+  await writeFile(profilePath, plain);
+  const refused = await cli([...reconcile, '--apply'], answer);
+  assert.equal(refused.code, 1);
+  assert.match(refused.err, /Provider snapshot changed/);
+  assert.equal(await writes(), 0);
+  await writeFile(profilePath, mapped);
+  const applied = await cli([...reconcile, '--apply'], answer);
+  assert.equal(applied.code, 0, applied.err);
+  assert.equal((JSON.parse(applied.out) as { complete: boolean }).complete, true);
+  assert.equal(await writes(), 1);
+});
+
 const receipts = (directory: string) => readdir(join(directory, '.local', 'state', 'spectorque', 'lifecycle-receipts'));
 
 for (const language of ['en', 'es'] as const) {

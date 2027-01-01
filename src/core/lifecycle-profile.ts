@@ -76,10 +76,11 @@ type ProfileV11 = Extract<z.infer<typeof profileSchema>, { schemaVersion: '1.1' 
 export type SourceProfileV1 = Omit<ProfileV11, 'schemaVersion' | 'types' | 'features' | 'milestone'> &
   Partial<Pick<ProfileV11, 'types' | 'features' | 'milestone'>> & { schemaVersion: '1.0' | '1.1' };
 
-type ProfileErrorCode = 'profile-invalid' | 'profile-scope-mismatch';
+type ProfileErrorCode = 'profile-invalid' | 'profile-scope-mismatch' | 'profile-source-mismatch';
 const errorKeys = {
   'profile-invalid': 'lifecycle.profile-invalid',
   'profile-scope-mismatch': 'lifecycle.profile-scope-mismatch',
+  'profile-source-mismatch': 'lifecycle.profile-source-mismatch',
 } as const satisfies Record<ProfileErrorCode, MessageKey>;
 export class LifecycleProfileError extends Error {
   constructor(readonly code: ProfileErrorCode) { super(code); }
@@ -95,6 +96,14 @@ export function parseSourceProfile(text: string): SourceProfileV1 {
   const parsed = profileSchema.safeParse(raw);
   if (!parsed.success) throw new LifecycleProfileError('profile-invalid');
   return parsed.data;
+}
+
+/** The mappings of a profile that a read may use: type names and IDs belong to a project. Its scope and mode do not matter
+ *  here, because they do not change what a type is. */
+export function typesFor(profile: Pick<SourceProfileV1, 'source' | 'types'> | undefined, source: SourceProfileV1['source']) {
+  if (profile && (profile.source.provider !== source.provider || profile.source.origin !== source.origin ||
+      profile.source.projectId !== source.projectId)) throw new LifecycleProfileError('profile-source-mismatch');
+  return profile?.types ?? [];
 }
 
 export function requireMatchingSource(snapshot: SourceSnapshotV1, expected: Pick<SourceProfileV1, 'source' | 'mode' | 'scope'>) {

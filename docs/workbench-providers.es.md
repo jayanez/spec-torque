@@ -31,7 +31,9 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    la elegida no se incluyen: elige esa área para leerlos. Jira lista hasta 200
    incidencias del proyecto, con 10 peticiones como máximo; solo se pueden elegir las subtareas y las de tipo
    `Story` o `Task`, o `Historia`, `Historia de usuario` y `Tarea` en español.
-   Un tipo con cualquier otro nombre no se lee. Filtra la lista y marca los
+   Una épica, una feature o un bug se leen si añades su identificador a mano;
+   [los demás tipos](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind) (en inglés)
+   no, y la captura los nombra. Filtra la lista y marca los
    elementos que quieras leer, o añade identificadores a mano. **Recargar lista**
    la pide de nuevo al proveedor y conserva tu selección. Un Project
    personal de GitHub se lee completo.
@@ -85,14 +87,16 @@ todavía no hace ningún comando ni pantalla; un borrador sí puede. Los bloqueo
 issue se leen como sus dependencias; si no se leyeron todos, queda como parcial. También
 se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. Estas
 relaciones pueden meter en una captura nombres de repositorios ajenos al Project, privados
-incluidos, que el token pueda leer; revísalos antes de compartir una captura. Un tipo de
-issue no recibido se muestra como `REDACTED`; el resto de la issue se lee como siempre. Una lectura hace una
+incluidos, que el token pueda leer; revísalos antes de compartir una captura. El tipo de
+issue dice qué es: `Feature`, una especificación; `Bug` o sin tipo, un requisito; y `Task`, una
+tarea. Una issue con otro tipo, o cuyo tipo no se recibió (`REDACTED`), no se lee. La CLI puede
+leerla con una asignación en el perfil; el Workbench todavía no. Una lectura hace una
 petición por cada 20 tarjetas (5 para 100 tarjetas, 25 para 500), una más por cada página
 adicional de valores de campos o de relaciones, y de estas como máximo 100. En el peor caso,
-500 tarjetas requieren 1.650 peticiones; el Workbench descarta una lectura que dure más de
+500 tarjetas requieren 1.651 peticiones; el Workbench descarta una lectura que dure más de
 300 segundos: si ocurre, elige solo las tarjetas abiertas o un Project más pequeño. En Azure y Jira,
 la captura contiene el título, el estado y la descripción de cada elemento, y los
-criterios de aceptación de cada historia.
+criterios de aceptación de cada uno que no sea una tarea.
 Azure marca cuáles de esos textos son Markdown; los criterios de aceptación escritos en Markdown
 no se actualizan directamente. El contenido de Test Plans no se lee.
 Cuando no se puede probar el formato de un texto, su campo lleva la marca **Formato sin
