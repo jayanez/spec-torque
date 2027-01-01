@@ -146,7 +146,7 @@ export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'i
   const lost = tooBig || overLimit || notReturned || fieldLimited || leftOut || filters.content || filters.hidden || filters.unread;
   return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, format, blank: blankText(items), filters,
     relations: sharedRelationGaps(items),
-    status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !(extra || format || relationsOnly) ? 'incomplete' : 'content' };
+    status: coverage === 'complete' ? (items.some(item => (item.parent || item.links) && relationGaps(item).length) ? 'content' : 'complete') : coverage === 'unknown' ? 'none' : lost || !(extra || format || relationsOnly) ? 'incomplete' : 'content' };
 }
 
 export function observed(item: Item, id: string): string | undefined {

@@ -228,3 +228,14 @@ test('a 1.0 item does not say which relations were read, so its note stays', () 
   const formatted = { ...old, fields: [...old.fields, text('body', 'B', 'html'), { id: 'format:body', coverage: 'unknown' as const }] };
   assert.equal(itemReading(formatted), 'extra');
 });
+
+test('a complete capture with a relation that was not read in full is not a full read', () => {
+  const status = (items: Item[]) => summarize({ coverage: 'complete', items }).status;
+  const whole = partialItem('whole', { coverage: 'observed' });
+  assert.equal(status([whole]), 'complete');
+  // One item or many, named in the item or in the summary.
+  assert.equal(status([{ ...linksOnly, coverage: 'observed' }]), 'content');
+  assert.equal(status([whole, { ...linksOnly, coverage: 'observed' }]), 'content');
+  // A 1.0 capture records no parent and no links, and is read as before.
+  assert.equal(status([item('old', { fields: [text('title', 'T'), { id: 'dependencies', coverage: 'unknown' }] })]), 'complete');
+});

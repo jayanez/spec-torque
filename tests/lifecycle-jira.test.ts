@@ -74,6 +74,8 @@ test('a Jira issue as it is usually read misses only other links, and nothing el
   assert.deepEqual([item.coverage, itemReading(item)], ['observed', 'read']);
   const summary = summarize({ ...capture, items: [item, { ...item, id: '2' }] });
   assert.deepEqual([summary.extra, summary.relations], [0, [{ relation: 'links', coverage: 'partial' }]]);
+  // What the Workbench says of the read changes; the coverage of the capture does not.
+  assert.deepEqual([capture.coverage, summary.status, summarize(capture).status], ['complete', 'content', 'content']);
 });
 
 test('the description of a capture keeps the ADF with its code, as Jira sent it', async () => {

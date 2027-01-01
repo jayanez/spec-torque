@@ -363,14 +363,26 @@ test('items that miss only their parent have no note on additional data', async 
 });
 
 // As the Jira reader writes them: a complete capture of observed items, with the links read in part.
-test('usual Jira items say once that other links were read in part', async ({ page, workspace: { url } }) => {
-  const usual = { links: { coverage: 'partial' as const, entries: [] } };
-  await open(page, url, 'jira-cloud', [], 'en', undefined, [one(usual, undefined, '1'), one(usual, undefined, '2')], undefined, 'complete');
-  await summary(page);
-  await expect(missing(page)).toHaveText([/^Other links read in part in all items/]);
-  await back(page);
-  await page.locator('.capture-list [role=option]').first().click();
-  await expect(notes(page)).toHaveCount(0);
+for (const count of [1, 2]) {
+  test(`usual Jira items are a content read, not a full one (${count})`, async ({ page, workspace: { url } }) => {
+    const usual = { links: { coverage: 'partial' as const, entries: [] } };
+    await open(page, url, 'jira-cloud', [], 'en', undefined, [one(usual, undefined, '1'), one(usual, undefined, '2')].slice(0, count), undefined, 'complete');
+    await expect(page.locator('.source-panel.capture-items')).toContainText('Content read');
+    await expect(await contentHelp(page)).toContainText('Some relations were not read in full');
+    await page.keyboard.press('Escape');
+    await summary(page);
+    await expect(page.locator('.reading-summary header .coverage')).toHaveText('Content read');
+    await expect(missing(page)).toHaveText(count === 2 ? [/^Other links read in part in all items/] : []);
+    await expect(page.locator('.capture-workspace')).not.toContainText('Full read');
+    await back(page);
+    await page.locator('.capture-list [role=option]').first().click();
+    await expect(notes(page)).toHaveText(count === 2 ? [] : ['Relations read in part: other links']);
+  });
+}
+
+test('a complete capture with nothing missing stays a full read', async ({ page, workspace: { url } }) => {
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [one({})], undefined, 'complete');
+  await expect(page.locator('.source-panel.capture-items')).toContainText('Full read');
 });
 
 test('a partial item with only links to name keeps the note and its count', async ({ page, workspace: { url } }) => {
