@@ -32,7 +32,8 @@ function partialReading(item: Item): 'format' | 'relations' | 'extra' {
     ['observed', 'absent', 'not-applicable'].includes(field.coverage));
   if (!explained) return 'extra';
   if (hasUnprovenFormat(item)) return 'format';
-  return item.parent && relationGaps(item).length ? 'relations' : 'extra';
+  // Links never make an item partial, so a gap of links alone explains nothing.
+  return item.parent && relationGaps(item).some(gap => gap.relation !== 'links') ? 'relations' : 'extra';
 }
 
 export function itemReading(item: Item): Reading {

@@ -34,11 +34,11 @@ const item = (id: string, key: string | undefined, fields: Field[], dependencies
   coverage: fields.every(field => ['observed', 'absent', 'not-applicable'].includes(field.coverage)) ? 'observed' : 'partial',
   links: { coverage: 'observed', entries: [] }, stateCategory: 'unknown', milestones: { coverage: 'unknown' } });
 
-async function open(page: Page, url: string, provider: Provider, fields: Field[] = captures[provider].fields, language = 'en', key?: null, items?: Item[], unnamedScope?: string) {
+async function open(page: Page, url: string, provider: Provider, fields: Field[] = captures[provider].fields, language = 'en', key?: null, items?: Item[], unnamedScope?: string, coverage: 'complete' | 'partial' = 'partial') {
   const { projectId, origin, outside } = captures[provider];
   const scope = unnamedScope ?? captures[provider].scope;
   const snapshot: SourceSnapshotV1 = { schemaVersion: '1.1', milestones: { coverage: 'unknown', entries: [] }, unread: [], origin: 'synthetic', mode: 'external-only', language: 'en', scope,
-    source: { provider, origin, projectId }, capturedAt: '2026-12-31T10:00:00Z', revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage: 'partial',
+    source: { provider, origin, projectId }, capturedAt: '2026-12-31T10:00:00Z', revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage,
     items: items ?? [item('1', key === null ? undefined : keys[provider], [seen('title', 'Hold a booking'), ...fields], [outside])] };
   await page.goto(url + '?lang=' + language);
   await page.getByRole('button', { name: language === 'es' ? 'Fuentes' : 'Sources', exact: true }).click();
@@ -349,17 +349,38 @@ const contentHelp = async (page: Page) => {
   await page.locator('.source-panel .with-hint button').click();
   return page.locator('.hint-card:popover-open');
 };
-test('items that miss only relations have no note on additional data', async ({ page, workspace: { url } }) => {
-  const partial = { coverage: 'partial' as const, links: { coverage: 'partial' as const, entries: [] } };
-  await open(page, url, 'jira-cloud', [], 'en', undefined, [one(partial, undefined, '1'), one(partial, undefined, '2')]);
+test('items that miss only their parent have no note on additional data', async ({ page, workspace: { url } }) => {
+  const parent = { coverage: 'partial' as const, parent: { coverage: 'unknown' as const } };
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [one(parent, undefined, '1'), one(parent, undefined, '2')]);
   // The help is on the source card, which a narrow window shows with the list.
   await expect(await contentHelp(page)).toContainText('Some relations were not read in full');
   await page.keyboard.press('Escape');
+  await summary(page);
+  await expect(missing(page)).toHaveText([/^Parent not read in any item/]);
+  await back(page);
+  await page.locator('.capture-list [role=option]').first().click();
+  await expect(notes(page)).toHaveCount(0);
+});
+
+// As the Jira reader writes them: a complete capture of observed items, with the links read in part.
+test('usual Jira items say once that other links were read in part', async ({ page, workspace: { url } }) => {
+  const usual = { links: { coverage: 'partial' as const, entries: [] } };
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [one(usual, undefined, '1'), one(usual, undefined, '2')], undefined, 'complete');
   await summary(page);
   await expect(missing(page)).toHaveText([/^Other links read in part in all items/]);
   await back(page);
   await page.locator('.capture-list [role=option]').first().click();
   await expect(notes(page)).toHaveCount(0);
+});
+
+test('a partial item with only links to name keeps the note and its count', async ({ page, workspace: { url } }) => {
+  const partial = { coverage: 'partial' as const, links: { coverage: 'partial' as const, entries: [] } };
+  await open(page, url, 'jira-cloud', [], 'en', undefined, [one(partial, undefined, '1'), one({ links: partial.links }, undefined, '2')]);
+  await summary(page);
+  await expect(missing(page).filter({ hasText: 'Additional data of 1 item' })).toHaveCount(1);
+  await back(page);
+  await page.locator('.capture-list [role=option]').first().click();
+  await expect(notes(page)).toHaveText([/^Its text was read\. Not all of its additional data is included\./]);
 });
 
 test('a partial item with no named cause keeps the note, and only it is counted', async ({ page, workspace: { url } }) => {

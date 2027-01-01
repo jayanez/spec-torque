@@ -51,9 +51,10 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    Encima de los campos, una línea del elemento indica qué relaciones
    (dependencias, elemento principal, otros enlaces) no se leyeron o se leyeron
    en parte. Una falta que todos los elementos de la captura tienen igual se dice
-   una sola vez, en el resumen, en **Qué falta**. Si solo faltan
-   esas relaciones, el elemento no lleva nota de datos adicionales y el resumen no
-   lo cuenta. Un título que no se leyó no se
+   una sola vez, en el resumen, en **Qué falta**. Si un elemento
+   es parcial porque no se leyeron sus dependencias o su elemento principal, no
+   lleva otra nota de datos adicionales y el resumen no lo cuenta. Los otros
+   enlaces nunca hacen parcial un elemento, así que no quitan esa nota. Un título que no se leyó no se
    muestra como inexistente. Un ámbito sin nombre legible se llama por su
    proveedor, por ejemplo **Proyecto de Jira**.
 6. La tarjeta de fuente, arriba en el panel izquierdo, muestra el ámbito, la

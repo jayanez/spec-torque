@@ -198,14 +198,21 @@ const parentOnly = partialItem('parent', { parent: { coverage: 'forbidden' } });
 const unnamed = partialItem('unnamed', {});
 
 test('an item that misses only relations, which are named, is not also missing additional data', () => {
-  for (const one of [linksOnly, parentOnly, partialItem('deps', { fields: [text('title', 'T'), { id: 'dependencies', coverage: 'unknown' }] })]) {
+  for (const one of [parentOnly, partialItem('deps', { fields: [text('title', 'T'), { id: 'dependencies', coverage: 'unknown' }] })]) {
     assert.equal(itemReading(one), 'relations', one.id);
     const summary = summarize({ coverage: 'partial', items: [one] });
     assert.deepEqual([summary.extra, summary.status], [0, 'content'], one.id);
   }
   // A cause that nothing names keeps the note, and is all that is counted.
   assert.equal(itemReading(unnamed), 'extra');
-  assert.equal(summarize({ coverage: 'partial', items: [linksOnly, parentOnly, unnamed] }).extra, 1);
+  assert.equal(summarize({ coverage: 'partial', items: [parentOnly, unnamed] }).extra, 1);
+});
+
+test('a gap of links alone never explains a partial item', () => {
+  // Links do not make an item partial, so something that nothing names did.
+  assert.equal(itemReading(linksOnly), 'extra');
+  assert.equal(summarize({ coverage: 'partial', items: [linksOnly] }).extra, 1);
+  assert.equal(itemReading({ ...linksOnly, coverage: 'observed' }), 'read');
 });
 
 test('relations and other data: each keeps what names it', () => {
@@ -218,4 +225,6 @@ test('relations and other data: each keeps what names it', () => {
 test('a 1.0 item does not say which relations were read, so its note stays', () => {
   const old = item('old', { coverage: 'partial', fields: [text('title', 'T'), { id: 'dependencies', coverage: 'unknown' }] });
   assert.equal(itemReading(old), 'extra');
+  const formatted = { ...old, fields: [...old.fields, text('body', 'B', 'html'), { id: 'format:body', coverage: 'unknown' as const }] };
+  assert.equal(itemReading(formatted), 'extra');
 });

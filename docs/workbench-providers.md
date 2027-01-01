@@ -49,9 +49,10 @@ does not accept them. What was checked with real accounts is in
    **Evidence as text** lists everything. Above the fields, one line of the item
    says which relations (dependencies, parent, other links) were not read or were
    read in part. A gap that every item of the capture has alike is said once, in
-   the summary under **What is missing**. When only
-   such relations are missing, the item carries no note about additional data
-   and the summary does not count it. A title
+   the summary under **What is missing**. When an item
+   is partial because its dependencies or its parent were not read, it carries no
+   other note about additional data and the summary does not count it. Other
+   links never make an item partial, so they do not remove that note. A title
    that was not read is not shown as missing. A scope without a readable name is
    called by its provider, for example **Jira project**.
 6. The source card at the top of the left panel shows the scope, coverage,
