@@ -3,7 +3,8 @@
 import { displayOf, itemLabel, type LeftOut } from './lifecycle-defaults.js';
 import { label, render, t, type MessageKey } from './i18n.js';
 import { evidenceOrigin, type FeatureLimitError, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
-import { PROJECT_FIELDS_FIELD, snapshotJson, unreadText, visibleControls, type SourceSnapshotV1, ineligibleCard, undisclosedCard } from './lifecycle.js';
+import { failedGates, type FailedGate, type Thresholds } from './gate.js';
+import { captureAgeText, PROJECT_FIELDS_FIELD, snapshotJson, unreadText, visibleControls, type SourceSnapshotV1, ineligibleCard, undisclosedCard } from './lifecycle.js';
 import type { ProjectedDocument } from './lifecycle-projection.js';
 import { DESCRIPTION, REPRO_STEPS } from './lifecycle-provider.js';
 import { notEvaluatedList } from './lifecycle-review.js';
@@ -31,6 +32,8 @@ export function groupFindings({ assessment, documents }: LifecycleAssessment): {
   }
   return { withoutIds: [...groups.values()], others };
 }
+
+const coverageKeys = { complete: 'lifecycle.complete', partial: 'lifecycle.partial', unknown: 'lifecycle.unknown' } as const;
 
 const missingKeys = {
   spec: 'lifecycle.assessment.missing.spec', plan: 'lifecycle.assessment.missing.plan', tasks: 'lifecycle.assessment.missing.tasks',
@@ -254,6 +257,47 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
 }
 
 /**
+ * Why the features of a capture fail the thresholds of a check, one line each: the feature, and what it lacks. A feature
+ * that cannot be assessed has no total, and neither has a capture without features. No line means that every one passes.
+ */
+export function gateLines(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], { broken }: LeftOut,
+  thresholds: Thresholds, language: Language): string[] {
+  const { min, requireComplete } = thresholds;
+  const totalRequired = min !== undefined || Boolean(requireComplete);
+  const flags = (gates: readonly FailedGate[]) => gates.map(gate => gate === 'min' ? `--min ${min}` : `--${gate}`).join(', ');
+  const items = new Map(snapshot.items.map(item => [item.id, item]));
+  const lines: string[] = [];
+  for (const result of results) {
+    const { summary, decisions } = result.assessment;
+    const gates = failedGates(summary.score, decisions.length, thresholds);
+    if (!gates.length) continue;
+    const { position } = citations(result, language, text => visibleControls(text).replace(/\s+/g, ' '));
+    const head = result.documents.find(document => document.itemId === result.itemId)?.display;
+    const feature = head ? itemLabel(head) : snapshotJson(result.itemId);
+    const total = gates.filter(gate => gate !== 'fail-on-open');
+    if (total.length && summary.score === null) {
+      lines.push(t(language, 'lifecycle.gate.noTotal', { feature, gates: flags(total), assessed: summary.assessedDimensions,
+        missing: assessmentGaps(result, language).incomplete.join(' ') || t(language, 'lifecycle.gate.unassessed') }));
+    } else if (total.length) {
+      lines.push(t(language, 'lifecycle.gate.below', { feature, gates: flags(total), score: summary.score! }));
+    }
+    if (gates.includes('fail-on-open')) {
+      lines.push(t(language, 'lifecycle.gate.open', { feature, count: decisions.length,
+        list: decisions.map(line => position(line.path, line.line)).join(', ') }));
+    }
+  }
+  if (totalRequired) {
+    const gates = flags(failedGates(null, 0, thresholds));
+    for (const id of broken) {
+      const item = items.get(id);
+      lines.push(t(language, 'lifecycle.gate.broken', { feature: item ? itemLabel(displayOf(item)) : snapshotJson(id), gates }));
+    }
+    if (!results.length && !broken.length) lines.push(t(language, 'lifecycle.gate.noFeatures', { gates }));
+  }
+  return lines;
+}
+
+/**
  * What belongs to the capture and to no result: what the profile leaves out and, without results, why there is nothing to
  * assess. `full` lists every item, as a report and the data do.
  */
@@ -284,9 +328,12 @@ export function captureNotes(snapshot: SourceSnapshotV1, results: readonly Lifec
 
 /** The results of a capture for a terminal, one per feature and no total of the capture. Without features, what was not
  *  read is still named. */
-export function lifecycleSummary(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], language: Language, leftOut: LeftOut): string {
+export function lifecycleSummary(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], language: Language, leftOut: LeftOut,
+  now = Date.now()): string {
   const head = [titleLine(PRODUCT_VERSION, t(language, 'lifecycle.assess.title', { provider: snapshot.source.provider, scope: snapshotJson(snapshot.scope) })),
     t(language, 'lifecycle.assessment.captured', { at: snapshot.capturedAt, revision: snapshotJson(snapshot.revision.value) }).slice(2),
+    t(language, 'lifecycle.assess.source', { origin: snapshotJson(snapshot.source.origin), project: snapshotJson(snapshot.source.projectId),
+      coverage: t(language, coverageKeys[snapshot.coverage]), age: captureAgeText(snapshot.capturedAt, language, now) }),
     results.length ? t(language, 'lifecycle.assess.features', { count: results.length }) : t(language, 'lifecycle.assess.noFeatures'),
     ...captureNotes(snapshot, results, leftOut, language)];
   if (!results.length) return head.join('\n');
