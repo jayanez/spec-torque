@@ -22,7 +22,10 @@ export interface ProviderRefusal { refusal?: { typeKey?: string } }
 export type ProviderRequest = (url: string, body?: object, patch?: boolean) => Promise<unknown>;
 
 /** What a read takes of a profile. */
-export type ReadProfile = Pick<SourceProfileV1, 'source' | 'types'>;
+export type ReadProfile = Pick<SourceProfileV1, 'types'> & {
+  /** Absent for what a person chose in a local session, which is about the source that the session is connected to. */
+  source?: SourceProfileV1['source'];
+};
 
 export interface CommonRead {
   tenant: string;
@@ -36,6 +39,9 @@ export interface CommonRead {
 export type CapturedField = LifecycleItemV1['fields'][number];
 /** The description of an item has the name that it has in a GitHub capture. */
 export const DESCRIPTION = 'body';
+/** "Repro Steps", where the bugs of Azure Boards keep their text. It has the name of its field: it is read and assessed as
+ *  the description is, and it is never written, planned nor retired. */
+export const REPRO_STEPS = 'Microsoft.VSTS.TCM.ReproSteps';
 
 export function field(id: string, value: unknown, revision: string, format: 'text' | 'html' | 'markdown' | 'adf-json'): CapturedField {
   if (value === undefined) return { id, coverage: 'unknown' };
@@ -106,7 +112,10 @@ export const unknownLinks = (): Links => ({ coverage: 'unknown', entries: [] });
 /** No reader asks for milestones yet, so a capture says that they are unknown and never that there are none. */
 export const unreadMilestones = (): NonNullable<SourceSnapshotV1['milestones']> => ({ coverage: 'unknown', entries: [] });
 
-export interface DiscoveryOption { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean }
+/** An item of a list also has its type and its parent. `parent` is its ID, null when there may be one that was not
+ *  read, and absent when it has none. */
+export interface DiscoveryOption { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean;
+  type?: { name: string; id?: string }; parent?: string | null }
 /** `unread`: the types that a list does not offer, with their count. Without it, they are not known. */
 export interface Discovery { options: DiscoveryOption[]; limited: boolean; unread?: { type: string; count: number }[] }
 export interface Account { id: string; name: string }

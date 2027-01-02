@@ -1,4 +1,6 @@
-import { dependenciesUnread, formatUnproven, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { dependenciesUnread, formatUnproven, projectFieldsUnread, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { REPRO_STEPS } from '../core/lifecycle-provider.js';
+import { allParentsUnread, forest, type ItemType, type Node } from './selector-model.js';
 
 export type Item = SourceSnapshotV1['items'][number];
 export type Field = Item['fields'][number];
@@ -20,20 +22,20 @@ export interface CaptureLimits { paginationLimited: boolean; /** The GitHub toke
  */
 export type Reading = 'read' | 'extra' | 'relations' | 'format' | 'content' | 'hidden' | 'unread';
 
-/** Dependencies and the proof of a format are not part of the text of an item. */
-const missing = (field: Field, item: Item) => !dependenciesUnread(field) && !formatUnproven(field, item) &&
+/** Dependencies, Project fields and the proof of a format are not part of the text of an item. */
+const missing = (field: Field, item: Item) => !dependenciesUnread(field) && !projectFieldsUnread(field) && !formatUnproven(field, item) &&
   (field.coverage === 'unknown' || field.coverage === 'unsupported' || field.coverage === 'forbidden');
 export const missingFields = (item: Item) => item.fields.filter(field => missing(field, item));
 const hasUnprovenFormat = (item: Item) => item.fields.some(field => formatUnproven(field, item));
 /** What can be said of why an item is partial, when no text of it is missing. `extra`: nothing names the cause. A 1.0 item
  *  does not record which relations were read, so its dependencies alone never explain it. */
 function partialReading(item: Item): 'format' | 'relations' | 'extra' {
-  const explained = item.fields.every(field => formatUnproven(field, item) || (item.parent && dependenciesUnread(field)) ||
+  const explained = item.fields.every(field => formatUnproven(field, item) || (item.parent && dependenciesUnread(field)) || projectFieldsUnread(field) ||
     ['observed', 'absent', 'not-applicable'].includes(field.coverage));
   if (!explained) return 'extra';
   if (hasUnprovenFormat(item)) return 'format';
   // Links never make an item partial, so a gap of links alone explains nothing.
-  return item.parent && relationGaps(item).some(gap => gap.relation !== 'links') ? 'relations' : 'extra';
+  return item.fields.some(projectFieldsUnread) || (item.parent && relationGaps(item).some(gap => gap.relation !== 'links')) ? 'relations' : 'extra';
 }
 
 export function itemReading(item: Item): Reading {
@@ -50,8 +52,12 @@ export function itemReading(item: Item): Reading {
 export const isCriteria = (id: string) => id === 'Microsoft.VSTS.Common.AcceptanceCriteria' || id.startsWith('customfield_');
 /** Provider identifiers and card settings: evidence, but not something a person wrote. */
 export const isTechnical = (id: string) => id === 'content-id' || id === 'project-item-type' || id === 'project-archived' || id === 'parent-project-item';
-const isProse = (id: string) => id === 'body' || isCriteria(id);
-const blankFields = (item: Item) => item.fields.filter(field => isProse(field.id) && field.coverage === 'absent');
+/** Empty repro steps say nothing by themselves, and an empty description is not one while the repro steps have a text, or
+ *  when they did not arrive. */
+const blankFields = (item: Item) => {
+  const elsewhere = item.fields.some(field => field.id === REPRO_STEPS && field.coverage !== 'absent');
+  return item.fields.filter(field => field.coverage === 'absent' && (isCriteria(field.id) || field.id === 'body' && !elsewhere));
+};
 /** The provider holds the item and says that its description or its criteria are empty. */
 export const isBlank = (item: Item) => blankFields(item).length > 0;
 /** Which text is empty in these items. Only a field that was read is named. */
@@ -62,7 +68,7 @@ export function blankText(items: Item[]): 'body' | 'criteria' | 'both' {
 }
 
 /** Names that SpecTorque gives to what it records: they are not the provider's. */
-const OUR_FIELDS = new Set(['title', 'body', 'state', 'content-id', 'project-item-type', 'project-archived', 'parent-project-item']);
+const OUR_FIELDS = new Set(['title', 'body', 'state', 'content-id', 'project-item-type', 'project-archived', 'parent-project-item', 'project-fields']);
 
 /** Whose name the identifier of a field is, and the identifier. `unknown` when the capture does not say. */
 export function fieldIdentifier(provider: string, id: string): { source: 'azure' | 'jira' | 'github' | 'spectorque' | 'unknown'; value: string } {
@@ -107,6 +113,8 @@ export interface CaptureSummary {
   filters: Record<Filter, number>;
   /** What of the relations no item has: said in the summary and not in each item. */
   relations: RelationGap[];
+  /** No item has all its Project fields, which is then said once too. */
+  projectFields: boolean;
 }
 
 export interface RelationGap { relation: 'dependencies' | 'parent' | 'links'; coverage: 'unknown' | 'forbidden' | 'partial' }
@@ -145,7 +153,7 @@ export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'i
   const relationsOnly = items.some(item => itemReading(item) === 'relations');
   const lost = tooBig || overLimit || notReturned || fieldLimited || leftOut || filters.content || filters.hidden || filters.unread;
   return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, format, blank: blankText(items), filters,
-    relations: sharedRelationGaps(items),
+    relations: sharedRelationGaps(items), projectFields: items.length > 1 && items.every(item => item.fields.some(projectFieldsUnread)),
     status: coverage === 'complete' ? (items.some(item => (item.parent || item.links) && relationGaps(item).length) ? 'content' : 'complete') : coverage === 'unknown' ? 'none' : lost || !(extra || format || relationsOnly) ? 'incomplete' : 'content' };
 }
 
@@ -203,6 +211,36 @@ export function sortItems(items: Item[]): Item[] {
     if (first || second) return first ? -1 : 1;
     return natural.compare(observed(a, 'title') ?? '\uffff', observed(b, 'title') ?? '\uffff') || natural.compare(a.id, b.id);
   });
+}
+
+export interface NotRead { type?: ItemType; count: number }
+export interface TreeRow { item: Item; depth: number; parentUnread: boolean; notRead: NotRead[] }
+
+const parentRef = ({ parent }: Item) => parent?.coverage === 'observed' ? parent.id
+  : parent?.coverage === 'unknown' || parent?.coverage === 'forbidden' ? null : undefined;
+
+/** The items as a tree by parent, one row each, with what was not read under an item where the capture says so. `shown`
+ *  keeps its order among siblings; `all` is the whole capture, in which a parent may be. */
+export function treeOrder(shown: Item[], unread: SourceSnapshotV1['unread'], all: Item[] = shown): TreeRow[] {
+  const listed = all.map(item => ({ id: item.id, parent: parentRef(item) }));
+  const everywhere = allParentsUnread(listed);
+  const below = new Map<string, NotRead[]>();
+  for (const entry of unread ?? []) {
+    if (entry.reason !== 'type-not-mapped') continue;
+    for (const place of entry.parents ?? []) {
+      if (place.coverage !== 'observed') continue;
+      below.set(place.id, [...below.get(place.id) ?? [], { ...(entry.type ? { type: entry.type } : {}), count: place.itemIds.length }]);
+    }
+  }
+  const rows: TreeRow[] = [];
+  const walk = (nodes: Node<{ id: string; parent?: string | null; item: Item }>[], depth: number) => {
+    for (const { option, parentUnread, children } of nodes) {
+      rows.push({ item: option.item, depth, parentUnread: parentUnread && !everywhere, notRead: below.get(option.id) ?? [] });
+      walk(children, depth + 1);
+    }
+  };
+  walk(forest(shown.map(item => ({ id: item.id, parent: parentRef(item), item })), listed), 0);
+  return rows;
 }
 
 /** From this many items a person looks for one instead of reading the list. */

@@ -1,7 +1,7 @@
 // Azure DevOps: reading, discovery and field updates. Requests go through the transport that the caller built.
 import { z } from 'zod';
 import { t } from '../core/i18n.js';
-import { itemKind, mappedKind, offeredTypes, type TypeRule } from '../core/lifecycle-kinds.js';
+import { itemKind, mappedKind, type TypeRule } from '../core/lifecycle-kinds.js';
 import { typesFor } from '../core/lifecycle-profile.js';
 import { DEPENDENCIES_FIELD, formatFieldId, type LifecycleItemV1 } from '../core/lifecycle.js';
 import {
@@ -17,7 +17,6 @@ const azureDescription = 'System.Description';
 const batchPreview = '7.2-preview.1';
 /** The error types of Azure that refuse a version. A 400 without a readable type is taken as one of them. */
 const versionErrors = new Set(['VssVersionOutOfRangeException', 'VssVersionNotSupportedException', 'VssInvalidPreviewVersionException']);
-const azureListed: readonly string[] = offeredTypes['azure-devops'];
 /** The link types that have a kind of their own. A predecessor is recorded in `dependencies` and the parent in `parent`. */
 const azureLinks = new Map<string, LifecycleLink['kind']>([
   ['System.LinkTypes.Hierarchy-Forward', 'child'], ['System.LinkTypes.Dependency-Forward', 'blocks'],
@@ -136,21 +135,11 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
   /** Without the levels no type can be told from another, so a read that needs them and does not get them stops. */
   const levelOf = async (type: string) => {
     if (!known.levels) {
-      let status: string | undefined;
-      const answer = azureLevels.safeParse(await get(org + '/' + project.data.id + '/_apis/work/processconfiguration?api-version=7.1').catch(error => {
-        if (error instanceof LifecycleWaitError) throw error;
-        status = /HTTP \d{3}/.exec((error as Error).message)?.[0];
-      }));
-      if (!answer.success) {
-        throw new Error(t(request.language, 'lifecycle.azureLevels', { answer: status ?? t(request.language, 'lifecycle.azureLevelsNoAnswer') }));
+      const answer = await azureProcessLevels(get, org + '/' + project.data.id);
+      if (!answer.levels) {
+        throw new Error(t(request.language, 'lifecycle.azureLevels', { answer: answer.status ?? t(request.language, 'lifecycle.azureLevelsNoAnswer') }));
       }
-      const { taskBacklog, requirementBacklog, portfolioBacklogs, bugWorkItems } = answer.data;
-      const levels: NonNullable<AzureProcess['levels']> = new Map();
-      for (const [level, backlogs] of [['task', [taskBacklog]], ['requirement', [requirementBacklog]], ['portfolio', portfolioBacklogs ?? []],
-        ['bug', bugWorkItems ? [bugWorkItems] : []]] as const) {
-        for (const { name } of backlogs.flatMap(backlog => backlog.workItemTypes)) levels.set(name, level);
-      }
-      known.levels = levels;
+      known.levels = answer.levels;
     }
     return known.levels.get(type);
   };
@@ -306,41 +295,62 @@ export async function azureAreas(get: ProviderRequest, tenant: string, project: 
   return list(options, omitted);
 }
 
+/** Where the process of a project has each type, or the status of the answer that did not say. */
+async function azureProcessLevels(get: ProviderRequest, projectUrl: string) {
+  let status: string | undefined;
+  const answer = azureLevels.safeParse(await get(projectUrl + '/_apis/work/processconfiguration?api-version=7.1').catch(error => {
+    if (error instanceof LifecycleWaitError) throw error;
+    status = /HTTP \d{3}/.exec((error as Error).message)?.[0];
+  }));
+  if (!answer.success) return { status };
+  const { taskBacklog, requirementBacklog, portfolioBacklogs, bugWorkItems } = answer.data;
+  const levels: NonNullable<AzureProcess['levels']> = new Map();
+  for (const [level, backlogs] of [['task', [taskBacklog]], ['requirement', [requirementBacklog]], ['portfolio', portfolioBacklogs ?? []],
+    ['bug', bugWorkItems ? [bugWorkItems] : []]] as const) {
+    for (const { name } of backlogs.flatMap(backlog => backlog.workItemTypes)) levels.set(name, level);
+  }
+  return { levels };
+}
+
 export async function azureItems(get: ProviderRequest, tenant: string, project: string, area: string): Promise<Discovery> {
   const base = azureBase(tenant) + '/' + encodeURIComponent(project) + '/_apis/wit/';
   // The area is a WIQL string literal: a quote is doubled, and the query only reads what the credential can see.
-  const query = async (top: number, filter: string) => z.object({ workItems: z.array(z.object({ id: z.number().int().positive() })).max(20_000) })
+  const query = async (top: number) => z.object({ workItems: z.array(z.object({ id: z.number().int().positive() })).max(20_000) })
     .parse(await get(base + 'wiql?$top=' + top + '&api-version=7.1', { query:
       "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] = '" +
-      area.replaceAll("'", "''") + "'" + filter + ' ORDER BY [System.Id]' })).workItems.map(item => item.id);
+      area.replaceAll("'", "''") + "' ORDER BY [System.Id]" })).workItems.map(item => item.id);
+  // The query is not filtered by type, so that a person sees every item and every type. Up to two batches, the types of
+  // the whole area are read and counted. In a larger area the types beyond the list stay unknown.
+  const whole = 2 * listLimit;
+  const ids = await query(whole + 1);
+  const counted = ids.length <= whole;
   const batch = async (ids: number[]) => z.object({ value: z.array(z.object({ id: z.number().int().positive(), fields: z.record(z.string(), z.unknown()) }).nullable()).max(listLimit) })
     .parse(await get(base + 'workitemsbatch?api-version=7.1',
-      { ids, fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' }))
+      { ids, fields: ['System.Title', 'System.WorkItemType', 'System.State', 'System.Parent'], errorPolicy: 'Omit' }))
     .value.filter(row => row !== null).filter(row => ids.includes(row.id));
-  // The first query is not filtered by type. Up to two batches, the types of the whole area are read and the ones that
-  // are not offered are counted. A larger area is listed by the filter instead, and what it left out stays unknown.
-  // Either way there is at most one request more than a filtered list takes.
-  const whole = 2 * listLimit;
-  let ids = await query(whole + 1, '');
-  const counted = ids.length <= whole;
-  if (!counted) ids = await query(listLimit + 1, " AND [System.WorkItemType] IN ('" + azureListed.join("', '") + "')");
   const rows: Awaited<ReturnType<typeof batch>> = [];
   const asked = counted ? ids : ids.slice(0, listLimit);
   for (let offset = 0; offset < asked.length; offset += listLimit) rows.push(...await batch(asked.slice(offset, offset + listLimit)));
   const text = (value: unknown) => typeof value === 'string' ? value : '';
+  // The levels of the process say which types are read, as in the read. Without them every type is listed as not read,
+  // so that a person can map it.
+  const levels = rows.length ? (await azureProcessLevels(get, azureBase(tenant) + '/' + encodeURIComponent(project))).levels : undefined;
   // Azure returns the type of every row. One without it is offered, and the read names it if it is not captured.
   const unread = new Map<string, number>();
-  const offered = rows.filter(row => {
+  const options = rows.map(row => {
     const type = text(row.fields['System.WorkItemType']);
-    if (!type || azureListed.includes(type)) return true;
-    unread.set(type, (unread.get(type) ?? 0) + 1);
-    return false;
+    const parent = row.fields['System.Parent'];
+    const read = !type || itemKind({ name: type }, { provider: 'azure-devops', level: levels?.get(type) });
+    if (!read) unread.set(type, (unread.get(type) ?? 0) + 1);
+    return {
+      id: String(row.id), name: text(row.fields['System.Title']) || String(row.id),
+      detail: ['#' + row.id, type, text(row.fields['System.State'])].filter(Boolean).join(' · '),
+      ...(type ? { type: { name: type } } : {}), ...(typeof parent === 'number' ? { parent: String(parent) } : {}),
+      ...(read ? {} : { disabled: true }),
+    };
   });
-  // An item the provider leaves out of the batch is not offered, and the list says it is incomplete.
-  const listed = list(offered.map(row => ({
-    id: String(row.id), name: text(row.fields['System.Title']) || String(row.id),
-    detail: ['#' + row.id, text(row.fields['System.WorkItemType']), text(row.fields['System.State'])].filter(Boolean).join(' · '),
-  })), (!counted && ids.length > listLimit) || rows.length < asked.length);
+  // An item the provider leaves out of the batch is not listed, and the list says it is incomplete.
+  const listed = list(options, (!counted && ids.length > listLimit) || rows.length < asked.length);
   return counted ? { ...listed, unread: [...unread].map(([type, count]) => ({ type, count })) } : listed;
 }
 

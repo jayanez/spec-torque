@@ -110,15 +110,31 @@ const captureMilestones = z.strictObject({
   coverage: z.enum(['observed', 'partial', 'unknown', 'forbidden']),
   entries: z.array(milestone).max(LIFECYCLE_ITEM_LIMIT),
 }).refine(value => value.coverage === 'observed' || value.coverage === 'partial' || !value.entries.length);
-/** What a read left out, and why. It names only items that are not in `items`, each once, by the identifier that was
- *  requested: a redacted card stays among the items with what was forbidden. `count` can exceed the identifiers, as
- *  some items are only counted; without it there are at least the listed items and the total is unknown. */
+const placeIds = uniqueIds.min(1);
+/** What a read left out, and why. It names only items that are not in `items`, each once, by the identifier that it
+ *  would have there, or by the one that was requested when no other was received: a redacted card stays among the items with what was forbidden. `count` can exceed the identifiers, as
+ *  some items are only counted; without it there are at least the listed items and the total is unknown.
+ *  `parents`: where the listed items go, for those whose parent the provider sent. "absent" is no parent. One that is
+ *  not there has an unknown parent, as every item of a file without `parents`. `keys`: what people call the items whose
+ *  identifier says nothing to them. */
 const unreadEntry = z.strictObject({
   reason: z.enum(['type-not-mapped', 'outside-scope', 'not-received', 'forbidden', 'limit']),
   type: itemTypeSchema.optional(),
   count: z.number().int().positive().optional(),
   itemIds: uniqueIds,
-}).refine(value => value.count === undefined || value.itemIds.length <= value.count);
+  parents: z.array(z.discriminatedUnion('coverage', [
+    z.strictObject({ coverage: z.literal('observed'), id: sourceIdentifier, itemIds: placeIds }),
+    z.strictObject({ coverage: z.literal('absent'), itemIds: placeIds }),
+  ])).min(1).max(LIFECYCLE_ITEM_LIMIT).optional(),
+  keys: z.array(z.strictObject({ id: sourceIdentifier, key: sourceIdentifier })).min(1).max(LIFECYCLE_ITEM_LIMIT).optional(),
+}).refine(value => value.count === undefined || value.itemIds.length <= value.count).refine(({ itemIds, parents }) => {
+  const named = new Set(itemIds);
+  // Each item is named once, and has one parent at most.
+  return !parents || parents.every(entry => entry.itemIds.every(id => named.delete(id)));
+}).refine(({ itemIds, keys }) => {
+  const named = new Set(itemIds);
+  return !keys || keys.every(({ id }) => named.delete(id));
+});
 
 // The order of these members is the order of the parsed output: 1.1 only appends.
 const itemShape = {
@@ -165,6 +181,12 @@ export type LifecycleItemV1 = Omit<ItemV11, ItemAdditions> & Partial<Pick<ItemV1
 export const DEPENDENCIES_FIELD = 'dependencies';
 export const dependenciesUnread = (field: LifecycleItemV1['fields'][number]) =>
   field.id === DEPENDENCIES_FIELD && (field.coverage === 'unknown' || field.coverage === 'forbidden');
+
+/** Recorded as unknown when values of the fields of a GitHub Project were not received for a card, or were not asked for
+ *  beyond a limit. The ones that arrived have a field of their own. */
+export const PROJECT_FIELDS_FIELD = 'project-fields';
+export const projectFieldsUnread = (field: LifecycleItemV1['fields'][number]) =>
+  field.id === PROJECT_FIELDS_FIELD && (field.coverage === 'unknown' || field.coverage === 'forbidden');
 
 /** A text that was read, and whose format the provider did not prove, goes with a field `format:<its id>` recorded as
  *  unknown, so its item is partial. The text is kept as HTML, and it is never written over nor offered as an update. */
@@ -342,7 +364,7 @@ const unreadReasonKeys = {
   limit: 'lifecycle.notRead.reason.limit',
 } as const satisfies Record<NonNullable<SourceSnapshotV1['unread']>[number]['reason'], MessageKey>;
 
-function unreadText({ reason, type, count, itemIds }: NonNullable<SourceSnapshotV1['unread']>[number], language: Language): string {
+function unreadText({ reason, type, count, itemIds, keys }: NonNullable<SourceSnapshotV1['unread']>[number], language: Language): string {
   const amount = count !== undefined ? t(language, 'lifecycle.notRead.items', { count })
     : itemIds.length ? t(language, 'lifecycle.notRead.atLeast', { count: itemIds.length })
       : t(language, 'lifecycle.notRead.unknownCount');
@@ -351,7 +373,8 @@ function unreadText({ reason, type, count, itemIds }: NonNullable<SourceSnapshot
   if (type?.name === 'REDACTED') parts.push(t(language, 'lifecycle.notRead.typeNotSentAs', { type: snapshotJson(type.name) }));
   else if (type) parts.push(t(language, 'lifecycle.notRead.type', { type: snapshotJson(type.name) }));
   else if (reason === 'type-not-mapped') parts.push(t(language, 'lifecycle.notRead.typeNotSent'));
-  if (itemIds.length) parts.push(itemIds.map(id => snapshotJson(id)).join(', '));
+  const names = new Map(keys?.map(({ id, key }) => [id, key]));
+  if (itemIds.length) parts.push(itemIds.map(id => snapshotJson(names.get(id) ?? id)).join(', '));
   return parts.join(' · ');
 }
 
@@ -381,6 +404,7 @@ export function snapshotText(view: ReturnType<typeof inspectSourceSnapshot>, lan
     for (const target of entry.dependencies) lines.push(t(language, 'lifecycle.dependency', { id: snapshotJson(target) }));
     for (const field of entry.fields) {
       if (dependenciesUnread(field)) { lines.push('  - ' + t(language, 'lifecycle.dependencies-unread')); continue; }
+      if (projectFieldsUnread(field)) { lines.push('  - ' + t(language, 'lifecycle.project-fields-unread')); continue; }
       if (formatUnproven(field, entry)) continue;
       lines.push(`  - ${snapshotJson(field.id)} ${t(language, coverageKeys[field.coverage])}`);
       if (field.coverage === 'observed') {

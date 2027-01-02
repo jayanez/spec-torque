@@ -235,46 +235,48 @@ test('the round trip names Markdown criteria as the reason', async () => {
   assert.ok(plan.operations.every(operation => operation.mode === 'unknown'));
 });
 
+// The levels of the process, which say that only stories and tasks have a kind here.
+const levels = { taskBacklog: { workItemTypes: [{ name: 'Task' }] }, requirementBacklog: { workItemTypes: [{ name: 'User Story' }] },
+  portfolioBacklogs: [{ workItemTypes: [{ name: 'Epic' }] }] };
 function listing(items: [number, string][], omitted: number[] = []) {
   const requests: string[] = [];
   const get = async (url: string, body?: object) => {
-    const sent = body as { query?: string; ids?: number[] };
-    requests.push(url.includes('/wiql') ? 'wiql' : 'batch ' + sent.ids!.length);
-    if (sent.query) {
-      const top = Number(new URL(url).searchParams.get('$top'));
-      const filtered = sent.query.includes('[System.WorkItemType] IN');
-      return { workItems: items.filter(([, type]) => !filtered || ['User Story', 'Task'].includes(type)).slice(0, top).map(([id]) => ({ id })) };
-    }
-    return { value: sent.ids!.filter(id => !omitted.includes(id))
+    const sent = body as { query?: string; ids?: number[] } | undefined;
+    if (url.includes('/processconfiguration')) { requests.push('levels'); return levels; }
+    requests.push(url.includes('/wiql') ? 'wiql' : 'batch ' + sent!.ids!.length);
+    if (sent!.query) return { workItems: items.slice(0, Number(new URL(url).searchParams.get('$top'))).map(([id]) => ({ id })) };
+    return { value: sent!.ids!.filter(id => !omitted.includes(id))
       .map(id => ({ id, fields: { 'System.Title': 'Item ' + id, 'System.WorkItemType': items.find(item => item[0] === id)![1] } })) };
   };
   return { requests, list: azureItems(get, 'sandbox', 'Lab', 'Lab') };
 }
 const many = (count: number, type: (id: number) => string) => Array.from({ length: count }, (_, index) => [index + 1, type(index + 1)] as [number, string]);
+const offered = (found: { options: { id: string; disabled?: boolean }[] }) => found.options.filter(option => !option.disabled).map(option => option.id);
 
-test('the item list names the types that its filter left out, with their count', async () => {
-  const small = listing([[1, 'Bug'], [2, 'User Story'], [3, 'Feature'], [4, 'Bug'], [5, 'Task']]);
+test('the item list holds every type and names those without a kind, with their count', async () => {
+  const small = listing([[1, 'Bug'], [2, 'User Story'], [3, 'Risk'], [4, 'Bug'], [5, 'Task']]);
   const found = await small.list;
-  assert.deepEqual(found.options.map(option => option.id), ['2', '5']);
-  assert.deepEqual(found.unread, [{ type: 'Bug', count: 2 }, { type: 'Feature', count: 1 }]);
-  assert.deepEqual([found.limited, small.requests], [false, ['wiql', 'batch 5']]);
+  assert.deepEqual(found.options.map(option => option.id), ['1', '2', '3', '4', '5']);
+  assert.deepEqual(offered(found), ['2', '5']);
+  assert.deepEqual(found.unread, [{ type: 'Bug', count: 2 }, { type: 'Risk', count: 1 }]);
+  assert.deepEqual([found.limited, small.requests], [false, ['wiql', 'batch 5', 'levels']]);
   assert.deepEqual(presentable(found).unread, found.unread);
   assert.deepEqual((await listing([[2, 'Task']]).list).unread, []);
   assert.deepEqual(await listing([]).list, { options: [], limited: false, unread: [] });
 });
 
-test('a list of up to 400 items takes one more batch and keeps its limit of 200', async () => {
+test('a list of up to 400 items takes one more batch, to count the types, and keeps its limit of 200', async () => {
   const two = listing(many(400, id => id % 8 ? 'Task' : 'Bug'));
   const found = await two.list;
-  assert.deepEqual(two.requests, ['wiql', 'batch 200', 'batch 200']);
+  assert.deepEqual(two.requests, ['wiql', 'batch 200', 'batch 200', 'levels']);
   assert.deepEqual([found.options.length, found.limited, found.unread], [200, true, [{ type: 'Bug', count: 50 }]]);
-  assert.equal(found.options.at(-1)!.id, '228');
+  assert.equal(found.options.at(-1)!.id, '200');
 });
 
-test('a larger area is listed by the filter, and what it left out stays unknown', async () => {
-  const large = listing(many(401, id => id > 400 || id % 2 ? 'Task' : 'Bug'));
+test('in a larger area the types beyond the list stay unknown', async () => {
+  const large = listing(many(401, id => id % 2 ? 'Task' : 'Bug'));
   const found = await large.list;
-  assert.deepEqual(large.requests, ['wiql', 'wiql', 'batch 200']);
+  assert.deepEqual(large.requests, ['wiql', 'batch 200', 'levels']);
   assert.deepEqual([found.options.length, found.limited, 'unread' in found], [200, true, false]);
   assert.equal(presentable(found).unread, undefined);
 });

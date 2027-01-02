@@ -55,7 +55,7 @@ real accounts, with its limits, in [compatibility](compatibility.md#060-provider
 | Route | Included in 0.6.1 | Evidence boundary |
 |---|---|---|
 | Azure Boards | Read selected work items, with their descriptions, from a single project and exact Area Path, chosen from lists in the Workbench, using Microsoft Entra or a read PAT | Read live with a PAT in one Agile project. Entra tokens, other processes and restricted Area Paths were not. The reads were made with 0.6.0 development packages, before descriptions were read |
-| Jira Cloud | Read selected stories, tasks and subtasks, their descriptions and one optional criteria field (the Workbench still asks for it), chosen from lists in the Workbench, with an API token with scopes through `api.atlassian.com` or one without scopes on the site | Read live in team-managed projects with an API token with scopes, through `api.atlassian.com`. A token without scopes, company-managed projects and restricted issues were not. The project style is not checked. The reads were made with 0.6.0 development packages, before descriptions were read |
+| Jira Cloud | Read selected stories, tasks and subtasks, their descriptions and one optional criteria field, chosen from lists in the Workbench, with an API token with scopes through `api.atlassian.com` or one without scopes on the site | Read live in team-managed projects with an API token with scopes, through `api.atlassian.com`. A token without scopes, company-managed projects and restricted issues were not. The project style is not checked. The reads were made with 0.6.0 development packages, before descriptions were read |
 | Personal GitHub Projects on GitHub.com | Read a selected personal project and visible linked Issues, preserving unknown and partial coverage | Read live with classic tokens, with and without `repo`. Access to private Projects and linked Issues varies by credential; organization Projects are tracked in #475 |
 | Local repository and capture files | Continue using repository specs or import a saved capture | A fixture or imported capture does not establish current provider access |
 
@@ -89,7 +89,7 @@ the answer is unknown. A capture never records it as `not-applicable`, because
 none of the requests that are made gives documented proof that a field does not
 apply to an issue. A write needs the field: `lifecycle-reconcile --apply` and
 `--recover` refuse to run without it. The local session accepts a scope without
-it; the Workbench form still requires one.
+it, and so does the Workbench, where the field is optional.
 
 The Workbench list of issues follows `nextPageToken` of
 [the JQL search](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/)
@@ -154,7 +154,7 @@ A token that cannot read issue types gives every issue the type `REDACTED`. To r
 "types": [{ "type": { "name": "REDACTED" }, "kind": "requirement" }]
 ```
 
-The acceptance criteria are read for every kind except `task`. A synchronization uses the mappings of its profile each time it reads the provider. The Workbench has no profile yet, so it applies the rule of the provider.
+The acceptance criteria are read for every kind except `task`. A synchronization uses the mappings of its profile each time it reads the provider. The Workbench has no profile: it applies the rule of the provider, and then what a person chooses under **Read as** for the current connection and project.
 
 ### GitHub relations
 
