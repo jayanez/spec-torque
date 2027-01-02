@@ -2,7 +2,7 @@
 // one group, which practices look for the form of a file, and the private report.
 import { displayOf, itemLabel, type LeftOut } from './lifecycle-defaults.js';
 import { label, render, t, type MessageKey } from './i18n.js';
-import { evidenceOrigin, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
+import { evidenceOrigin, type FeatureLimitError, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
 import { PROJECT_FIELDS_FIELD, snapshotJson, unreadText, visibleControls, type SourceSnapshotV1, ineligibleCard, undisclosedCard } from './lifecycle.js';
 import type { ProjectedDocument } from './lifecycle-projection.js';
 import { DESCRIPTION, REPRO_STEPS } from './lifecycle-provider.js';
@@ -54,10 +54,11 @@ const namesOf = (result: LifecycleAssessment) =>
  * Why a result has no total or an unknown practice, and what moves neither: what was left out, and the fields read as HTML
  * without proof of their format. One sentence each. `show`
  * writes a name that comes from the provider. `possible` says, apart, what may belong to a feature whose items a person chose
- * and blocks nothing; `shown` limits the names of each of its sentences.
+ * and blocks nothing; `shown` limits the names of each of its sentences. `onScreen` names the choice of the Workbench for a
+ * type that was not read, in place of the profile file.
  */
 export function assessmentGaps(result: LifecycleAssessment, language: Language, show: (name: string) => string = snapshotJson,
-  shown = Infinity): { incomplete: string[]; listed: string[]; possible?: string[] } {
+  shown = Infinity, onScreen = false): { incomplete: string[]; listed: string[]; possible?: string[] } {
   const names = namesOf(result);
   const name = (id: string) => show(names.get(id) ?? id);
   const criteria = new Set(result.documents.flatMap(document => document.fields.filter(field => field.role === 'criteria').map(field => field.fieldId)));
@@ -96,7 +97,9 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
     if (!mappable && !entry.unplaced && !again) return sentence(entry);
     if (again) return [sentence(entry) + '.', t(language, 'lifecycle.assessment.unread.captureAgain', { count: entry.count ?? (entry.itemIds.length || 2) })].join(' ');
     return [sentence(entry) + '.', ...entry.unplaced ? [t(language, 'lifecycle.assessment.unread.unplaced', { count: entry.itemIds.length })] : [],
-      t(language, !entry.unplaced ? 'lifecycle.assessment.unread.mapType' : mappable ? 'lifecycle.assessment.unread.mapOrChoose' : 'lifecycle.assessment.unread.choose')].join(' ');
+      t(language, !entry.unplaced ? onScreen ? 'lifecycle.assessment.unread.readAs' : 'lifecycle.assessment.unread.mapType'
+        : !mappable ? 'lifecycle.assessment.unread.choose'
+          : onScreen ? 'lifecycle.assessment.unread.readAsOrChoose' : 'lifecycle.assessment.unread.mapOrChoose')].join(' ');
   };
   // One sentence for the same gap of several items.
   const groups = new Map<string, UnreadText>();
@@ -124,6 +127,12 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
   };
 }
 
+/** Why a feature does not fit in one assessment, with its name. */
+export function featureLimitMessage(snapshot: SourceSnapshotV1, error: FeatureLimitError, language: Language): string {
+  const item = snapshot.items.find(candidate => candidate.id === error.feature);
+  return t(language, error.messageKey, { ...error.params, feature: item ? itemLabel(displayOf(item)) : snapshotJson(error.feature) });
+}
+
 /** Provider text as Markdown code, so that none of it is read as a link, an image or HTML. */
 function code(text: string): string {
   const shown = visibleControls(text).replace(/\s+/g, ' ');
@@ -136,7 +145,7 @@ function code(text: string): string {
  * text. A passage is cited by its item, field, revision and original position, never by the address that only this
  * process knows.
  */
-function citations(result: LifecycleAssessment, language: Language, show: (text: string) => string) {
+export function citations(result: LifecycleAssessment, language: Language, show: (text: string) => string) {
   const names = namesOf(result);
   const item = (id: string) => show(names.get(id) ?? id);
   const position = (path: string, line: number) => {
@@ -248,7 +257,7 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
  * What belongs to the capture and to no result: what the profile leaves out and, without results, why there is nothing to
  * assess. `full` lists every item, as a report and the data do.
  */
-function captureNotes(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], { outside, broken }: LeftOut, language: Language,
+export function captureNotes(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], { outside, broken }: LeftOut, language: Language,
   { full = false, plain, quoted }: { full?: boolean; plain?: (text: string) => string; quoted?: (text: string) => string } = {}): string[] {
   const items = new Map(snapshot.items.map(item => [item.id, item]));
   const named = (id: string) => itemLabel(displayOf(items.get(id)!), undefined, plain, quoted);

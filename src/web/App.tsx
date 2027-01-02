@@ -22,6 +22,7 @@ import { artifactArchive } from './archive.js';
 import { Builder } from './Builder.js';
 import { Connect } from './Connect.js';
 import { FindingRow, PracticeList, ScoreOverview } from './AssessmentViews.js';
+import { useAssessment } from './AssessmentPanel.js';
 import { featureName } from './document-model.js';
 import { CHANGED, SourcePanel, type ImportKind } from './SourcePanel.js';
 import { ReviewPanel } from './ReviewPanel.js';
@@ -50,6 +51,8 @@ export function App() {
   const [localSource, setLocalSource] = useState<WorkbenchSource>('examples');
   const [capture, setCapture] = useState<{ snapshot: SourceSnapshotV1; source: WorkbenchSource; limits?: CaptureLimits; account: string | null; scope?: object; project?: string; session?: string }>();
   const activeSource = capture?.source ?? localSource;
+  const captureKey = capture && [capture.source, capture.snapshot.source.origin, capture.snapshot.source.projectId, capture.snapshot.scope].join('\n');
+  const assessmentSession = useAssessment(captureKey);
   const [session, setSession] = useState<{ source: WorkbenchSource; expiresAt: string }>();
   const connectedSource = session?.source;
   // The provider last connected. Its assistant stays, with the choices and the reason, when the session ends out of view.
@@ -93,6 +96,8 @@ export function App() {
   // A message key, so the announced status follows a later language change.
   const [status, setStatus] = useState<MessageKey>();
   const [undo, setUndo] = useState<{ set: ArtifactSet; diskUndo?: { id: string; path: string } }[]>([]);
+  /** The documents of the open repository, which a plan of a capture can name. */
+  const repositoryFiles = useMemo(() => new Map((disk ? set.artifacts : []).map(artifact => [artifact.path, artifact.content])), [disk, set]);
   const [feature, setFeature] = useState<string | null>(null);
   const [saved, setSaved] = useState<ArtifactSet | undefined>(set);
   const [builderDirty, setBuilderDirty] = useState(false);
@@ -397,7 +402,7 @@ export function App() {
       {source === 'snapshot' && <LifecycleSnapshot language={language} onRead={snapshot => openCapture(snapshot)}/>}
       <div ref={setSourceActions}/>
     </SourcesPage>}
-    {tab === 'analyze' && capture && <SnapshotEvidence key={[capture.source, capture.snapshot.source.origin, capture.snapshot.source.projectId, capture.snapshot.scope].join('\n')} snapshot={capture.snapshot}
+    {tab === 'analyze' && capture && <SnapshotEvidence key={captureKey} snapshot={capture.snapshot} assessment={assessmentSession} files={repositoryFiles} repositoryOpen={disk}
       imported={capture.source === 'snapshot'} limits={capture.limits} account={capture.account} project={capture.project} language={language} source={capture.source}
       expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} refreshing={reading && source === capture.source} types={(capture.scope as { types?: TypeMapping[] } | undefined)?.types}
       onRefresh={types => {

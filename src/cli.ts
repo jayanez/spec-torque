@@ -8,9 +8,9 @@ import { inspectLifecycle, lifecycleInspectionText, lifecycleRebindText } from '
 import { profileFileStates } from './node/lifecycle-profile-files.js';
 import { isLifecycleView } from './core/lifecycle-status.js';
 import { assessLifecycle, FeatureLimitError } from './core/lifecycle-assessment.js';
-import { assessmentChoices, displayOf, itemLabel, LifecycleChoiceError } from './core/lifecycle-defaults.js';
+import { assessmentChoices, LifecycleChoiceError } from './core/lifecycle-defaults.js';
 import { writePrivateFile } from './node/private-file.js';
-import { lifecycleRecord, lifecycleReports, lifecycleSummary } from './core/lifecycle-report.js';
+import { lifecycleRecord, lifecycleReports, lifecycleSummary, featureLimitMessage } from './core/lifecycle-report.js';
 import { readLifecycleFile, readSourceSnapshot } from './node/lifecycle-snapshot.js';
 import { t } from './core/i18n.js';
 import { realpath } from 'node:fs/promises';
@@ -179,8 +179,7 @@ async function main() {
     const choices = assessmentChoices(snapshot, { profile, feature: values.feature, planItem, planFile });
     const results = await assessLifecycle(snapshot, choices.profile, choices.features).catch(error => {
       if (!(error instanceof FeatureLimitError)) throw error;
-      const item = snapshot.items.find(candidate => candidate.id === error.feature);
-      throw new Error(t(language, error.messageKey, { ...error.params, feature: item ? itemLabel(displayOf(item)) : snapshotJson(error.feature) }));
+      throw new Error(featureLimitMessage(snapshot, error, language));
     });
     const output = values.json ? snapshotJson(lifecycleRecord(snapshot, results, choices), 2)
       : values.output !== undefined && results.length ? lifecycleReports(snapshot, results, language, choices)

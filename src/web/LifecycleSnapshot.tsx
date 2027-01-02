@@ -15,6 +15,8 @@ import { REPRO_STEPS } from '../core/lifecycle-provider.js';
 import type { TypeMapping } from '../core/lifecycle-kinds.js';
 import { captureTypeRows, sameMappings } from './selector-model.js';
 import { TypeMapper } from './TypeMapper.js';
+import { AssessmentPanel, type AssessSession, type CaptureTab } from './AssessmentPanel.js';
+import type { Files } from './assess-model.js';
 import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t, type MessageKey } from '../core/i18n.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
@@ -330,9 +332,31 @@ function ItemDetail({ language, provider, item, items, names, unreadKeys, shared
   </section>;
 }
 
-export function SnapshotEvidence({ snapshot, language, imported, limits, account, project, source, expiresAt, refreshing, types, onRefresh, onChangeSource, onClose, headingRef }: {
+const captureTabs: CaptureTab[] = ['evidence', 'assessment'];
+/** The two views of a capture, as tabs: the arrows move between them. */
+function CaptureTabs({ language, tab, panelShown, onTab }: { language: Language; tab: CaptureTab; panelShown: boolean; onTab: (tab: CaptureTab) => void }) {
+  function move(event: React.KeyboardEvent) {
+    const next = event.key === 'Home' ? captureTabs[0] : event.key === 'End' ? captureTabs[1]
+      : event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? captureTabs[1 - captureTabs.indexOf(tab)] : undefined;
+    if (!next) return;
+    event.preventDefault();
+    flushSync(() => onTab(next));
+    document.getElementById('capture-tab-' + next)?.focus();
+  }
+  return <div className="capture-tabs"><div className="work-tabs" role="tablist" aria-label={t(language, 'lifecycle.assessView.tabs')} onKeyDown={move}>
+    {captureTabs.map(name => <button key={name} type="button" role="tab" className={tab === name ? 'active' : ''} id={'capture-tab-' + name} aria-selected={tab === name}
+      aria-controls={tab === name && panelShown ? 'capture-panel-' + name : undefined} tabIndex={tab === name ? 0 : -1} onClick={() => onTab(name)}>
+      {t(language, name === 'evidence' ? 'lifecycle.assessView.evidence' : 'lifecycle.assessView.assessment')}</button>)}
+  </div><span className="pill">{t(language, 'lifecycle.connection.readOnlyLabel')}</span></div>;
+}
+
+export function SnapshotEvidence({ assessment, files, repositoryOpen, snapshot, language, imported, limits, account, project, source, expiresAt, refreshing, types, onRefresh, onChangeSource, onClose, headingRef }: {
   snapshot: SourceSnapshotV1;
   language: Language;
+  /** The choice and results of the assessment tab, and the documents of the open repository for its plan. */
+  assessment: AssessSession;
+  files: Files;
+  repositoryOpen: boolean;
   imported: boolean;
   limits?: CaptureLimits;
   account: string | null;
@@ -371,8 +395,16 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   const matches = useMatches(items, view);
   const item = items.find(entry => entry.id === chosen);
   const position = matches.findIndex(match => match.item.id === item?.id);
-  const listShown = !narrow || !detail;
-  const detailShown = !narrow || detail;
+  const [{ tab }, setAssessment] = assessment;
+  const assessing = tab === 'assessment';
+  const listShown = !narrow || (!assessing && !detail);
+  const detailShown = !narrow || detail || assessing;
+  const setTab = (next: CaptureTab) => setAssessment(now => ({ ...now, tab: next }));
+  const labelOf = useMemo(() => (id: string) => {
+    const name = names.get(id) ?? unreadKeys.get(id) ?? t(language, 'lifecycle.reading.outside');
+    const key = keys.get(id);
+    return key && key !== name ? `${key} ${name}` : name;
+  }, [names, keys, unreadKeys, language]);
 
   // Said here too: this view, not Sources, is where a person spends the session.
   const [soon, setSoon] = useState(false);
@@ -397,10 +429,10 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   function toTop() {
     if ((root.current?.getBoundingClientRect().top ?? 0) < 0) root.current?.scrollIntoView({ block: 'start' });
   }
-  function show(id?: string) { setChosen(id); toTop(); }
+  function show(id?: string) { setChosen(id); setTab('evidence'); toTop(); }
   function open(id?: string) {
     if (listShown) listScroll.current = window.scrollY;
-    flushSync(() => { setChosen(id); setDetail(true); });
+    flushSync(() => { setChosen(id); setDetail(true); setTab('evidence'); });
     toTop();
     (id === undefined ? summaryHeading : itemHeading).current?.focus({ preventScroll: true });
   }
@@ -441,9 +473,13 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   const Title = narrow ? 'h1' : 'h2';
   const capturedAt = new Date(snapshot.capturedAt).toLocaleString(language);
   const step = (by: number) => { const next = matches[position + by]; if (next) show(next.item.id); };
+  const heading = (element: HTMLHeadingElement | null) => {
+    if (typeof headingRef === 'function') headingRef(element); else if (headingRef) headingRef.current = element;
+  };
   return <section className="capture-workspace" ref={root}>
     <p role="status" className="sr-only">{t(language, refreshing ? 'ui.source.refreshing' : soon ? 'lifecycle.connection.expiresSoon' : 'lifecycle.loaded')}</p>
     <p role="status" className="sr-only">{announced}</p>
+    <CaptureTabs language={language} tab={tab} panelShown={detailShown} onTab={next => { if (narrow && next === 'evidence') setDetail(false); setTab(next); }}/>
     {listShown && <aside className="source-panel capture-items"><div className="capture-items-body">
       <div className="panel-header"><Title className="panel-title" tabIndex={-1} ref={narrow ? headingRef : undefined}>{t(language, 'lifecycle.connection.captureItems')}</Title></div>
       <SourceCard language={language} source={source} name={live ? provider : t(language, 'ui.source.importedSnapshot')}
@@ -464,7 +500,9 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
       <CaptureItems ref={list} language={language} tree={tree} items={items} names={names} matches={matches} keys={keys} view={view} onView={setView} summary={summary}
         selected={item?.id} follow={!narrow} onSelect={show} onOpen={open} onSummary={() => narrow ? open() : show()}/>
     </div></aside>}
-    {detailShown && <main className="analysis">
+    {assessing && <AssessmentPanel snapshot={snapshot} language={language} session={assessment} files={files} repositoryOpen={repositoryOpen}
+      labels={{ items, label: labelOf }} headingRef={heading}/>}
+    {detailShown && !assessing && <main className="analysis"><div id="capture-panel-evidence" role="tabpanel" aria-labelledby="capture-tab-evidence">
       {narrow && <nav className="capture-steps" aria-label={t(language, 'lifecycle.reading.browse')}>
         <button type="button" onClick={toList}><span aria-hidden="true">‹ </span>{t(language, 'lifecycle.reading.list')}</button>
         {item && position >= 0 && <>
@@ -472,11 +510,10 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
           <span role="status">{t(language, 'lifecycle.reading.shown', { shown: position + 1, count: matches.length })}</span>
           <button type="button" aria-disabled={position === matches.length - 1} onClick={() => step(1)} aria-label={t(language, 'lifecycle.reading.next')}><span aria-hidden="true">›</span></button></>}
       </nav>}
-      <div className="page-heading"><h1 className="panel-title" tabIndex={-1} ref={element => {
+      <h1 className="sr-only" tabIndex={-1} ref={element => {
         summaryHeading.current = element;
-        if (typeof headingRef === 'function') headingRef(element); else if (headingRef) headingRef.current = element;
+        heading(element);
       }}>{t(language, 'lifecycle.connection.captureEvidence')}</h1>
-        <span className="pill">{t(language, 'lifecycle.connection.readOnlyLabel')}</span></div>
       {item ? <ItemDetail key={item.id} withoutRepo={limits?.withoutRepo} language={language} provider={snapshot.source.provider} item={item} items={items} names={names} unreadKeys={unreadKeys} shared={summary.relations} sharedProjectFields={summary.projectFields} onOpen={open} headingRef={itemHeading}/> : <>
         <ReadingSummary withoutRepo={limits?.withoutRepo} language={language} summary={summary} github={snapshot.source.provider === 'github-projects'} onFilter={filterBy}
           typed={Boolean(snapshot.unread?.every(entry => entry.reason === 'type-not-mapped' && entry.type))}
@@ -502,6 +539,6 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
         <p className="fine">{t(language, 'lifecycle.reading.rawTerms')}</p>
         <pre>{snapshotText(inspectSourceSnapshot(snapshot, item?.id), language, imported)}</pre>
       </details>
-    </main>}
+    </div></main>}
   </section>;
 }
