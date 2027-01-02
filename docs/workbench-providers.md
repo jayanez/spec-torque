@@ -36,8 +36,8 @@ does not accept them. What was checked with real accounts is in
    says **Not read**, and its items are left out, until you choose a kind in it. In an Azure area of more
    than 400 items, and when a Jira list stops before its end, a type has no
    count. An item whose type the provider did not send is counted there too, with
-   no control. When Azure refuses the backlog levels, which say what each type
-   is, the list says so. The choice is kept for
+   no control. When Azure refuses or does not give the backlog levels, which say
+   what each type is, the list says so. The choice is kept for
    this connection and project only; nothing is stored or written to the
    provider. Filter the list and select the items to read, or add identifiers by
    hand. **Reload list** asks the provider again and keeps your selection. A

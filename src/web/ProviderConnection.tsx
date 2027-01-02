@@ -25,7 +25,7 @@ export type WorkbenchSource = Provider | 'repository' | 'public-github' | 'folde
 export const isProvider = (source: WorkbenchSource): source is Provider => Object.hasOwn(providerNames, source);
 
 interface Option { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean; type?: ItemType; parent?: string | null }
-interface Listing { options: Option[]; limited: boolean; unread?: { type: string; count: number }[]; uncounted?: boolean; refused?: boolean }
+interface Listing { options: Option[]; limited: boolean; unread?: { type: string; count: number }[]; uncounted?: boolean; refused?: boolean; unreadLevels?: boolean }
 interface Connection { connectionId: string; expiresAt: string; account: string; accountId: string; projects: Listing }
 type Phase = 'connecting' | 'loading' | 'reading';
 
@@ -549,9 +549,11 @@ export function ProviderConnection({ provider, language, active, captured, onRea
 
       {!github && <Step index={3} title={t(language, 'lifecycle.connection.stepItems')} done={done}
         state={!connection || !scopeDone ? 'todo' : itemsDone ? 'done' : 'current'}>
+        {/* In the page before the list arrives, so that what it then says is announced. */}
+        {connection && scopeDone && <p className="fine levels-notice" role="status">{items?.refused ? t(language, 'lifecycle.connection.refused')
+          : items?.unreadLevels && t(language, 'lifecycle.connection.levelsUnread')}</p>}
         {connection && scopeDone && items && <fieldset disabled={busy} className="item-picker">
           {areas?.options.some(option => option.id.startsWith(area + '\\')) && <p className="fine">{t(language, 'lifecycle.connection.areaOnly')}</p>}
-          {items.refused && <p className="fine" role="status">{t(language, 'lifecycle.connection.refused')}</p>}
           <TypeMapper language={language} rows={typesNotRead} mappings={mappings} title="h4" onChange={map}/>
           {listed.length === 0 && extra.length === 0 ? <div className="item-picker-bar">
             {typesNotRead.length === 0 && <p role="status">{t(language, 'lifecycle.connection.noItems')}</p>}{reloadList}</div> : <>

@@ -233,6 +233,7 @@
       "parentNotRead": "Padre no leído",
       "addChildren": "Añadir sus hijos ({{count}})",
       "noCriteriaOption": "Ninguno: usar la descripción",
+      "levelsUnread": "No se leyeron los niveles del backlog del proceso.",
       "readAgain": "Leer de nuevo"
     },
     "review-heading": "Revisión de redacción de los campos asociados",

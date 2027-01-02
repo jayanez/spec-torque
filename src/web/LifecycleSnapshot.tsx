@@ -13,7 +13,7 @@ import {
 } from './capture-model.js';
 import { REPRO_STEPS } from '../core/lifecycle-provider.js';
 import type { TypeMapping } from '../core/lifecycle-kinds.js';
-import { captureTypeRows } from './selector-model.js';
+import { captureTypeRows, sameMappings } from './selector-model.js';
 import { TypeMapper } from './TypeMapper.js';
 import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t, type MessageKey } from '../core/i18n.js';
@@ -216,7 +216,7 @@ function TypesNotRead({ language, items, unread, applied, busy, title, onRead }:
 }) {
   const [mappings, setMappings] = useState(applied);
   const rows = captureTypeRows(items, typesLeftOut(unread), mappings, Boolean(onRead), applied);
-  const changed = JSON.stringify(mappings) !== JSON.stringify(applied);
+  const changed = !sameMappings(mappings, applied);
   if (!rows.length) return null;
   return <div className="types-not-read">
     <TypeMapper language={language} rows={rows} mappings={mappings} disabled={busy} title={title} onChange={onRead && setMappings}/>

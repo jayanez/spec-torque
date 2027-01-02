@@ -18,6 +18,12 @@ export function withKind(mappings: readonly TypeMapping[], type: ItemType, kind:
   return kind ? [...others, { type, kind }] : others;
 }
 
+/** The same kinds for the same types, in whatever order they were chosen. */
+export function sameMappings(one: readonly TypeMapping[], other: readonly TypeMapping[]): boolean {
+  const entries = (list: readonly TypeMapping[]) => JSON.stringify(list.map(({ type, kind }) => JSON.stringify([typeKey(type), kind])).sort());
+  return entries(one) === entries(other);
+}
+
 /** What a person chose, after a read made with other mappings: what that read changed of `base`, the mappings of the
  *  capture before it, is taken from `next`, and the rest stays as it was chosen, also what no read has used yet. */
 export function mergeMappings(base: readonly TypeMapping[], next: readonly TypeMapping[], mine: readonly TypeMapping[]): TypeMapping[] {

@@ -2763,6 +2763,24 @@ test('a list without the levels of the process says why no type is read', async 
   expect((await new AxeBuilder({ page }).include('.provider-connection').analyze()).violations).toEqual([]);
 });
 
+for (const [language, heading, project, line] of [['en', 'Other types', 'Project', 'The backlog levels of the process were not read.'],
+  ['es', 'Otros tipos', 'Proyecto', 'No se leyeron los niveles del backlog del proceso.']] as const) {
+  test(`${language} levels that could not be read for another reason are said over the types`, async ({ page, workspace: { url } }, info) => {
+    await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? { json: { ...tree, unreadLevels: true } } : undefined, language);
+    await openProvider(page, url, 'azure-devops', language);
+    await authenticate(page, 'azure-devops', language);
+    await pick(page, project, 'Lab');
+    const connection = page.locator('.provider-connection');
+    const notice = connection.getByRole('status').filter({ hasText: line });
+    await expect(notice).toHaveText(line);
+    await expect(connection).not.toContainText(language === 'en' ? 'The provider refused' : 'El proveedor rechazó');
+    const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+    expect(await top(notice)).toBeLessThan(await top(connection.getByRole('heading', { name: heading })));
+    await noOverflow(page);
+    expect((await new AxeBuilder({ page }).include('.provider-connection').analyze()).violations).toEqual([]);
+  });
+}
+
 test('mapping a type keeps what was added by hand of another type', async ({ page, workspace: { url } }) => {
   const other = { id: '8', name: 'Open question', detail: '#8 · Issue', type: { name: 'Issue' }, disabled: true };
   const { picker } = await picking(page, url, 'azure-devops', { limited: false, options: [...tree.options, other] });
@@ -2789,4 +2807,32 @@ test('a refresh of the capture keeps a mapping of the selector that no read has 
   await page.getByRole('button', { name: 'Sources', exact: true }).click();
   await expect(readAs).toHaveValue('requirement');
   await expect(picker.getByRole('checkbox', { name: 'Double booking' })).toBeChecked();
+});
+
+test('a mapping taken back and chosen again is no change, whatever the order', async ({ page, workspace: { url } }) => {
+  const types = [{ type: { name: 'Risk' }, kind: 'decision' }, { type: { name: 'Issue' }, kind: 'task' }];
+  const base = await snapshotOf('azure-devops');
+  const unread = types.map(({ type }, index) => ({ reason: 'type-not-mapped' as const, type, count: 1, itemIds: [String(90 + index)] }));
+  const snapshot: SourceSnapshotV1 = { ...base, schemaVersion: '1.1', coverage: 'partial', milestones: { coverage: 'unknown', entries: [] }, unread,
+    items: base.items.map(item => ({ ...item, parent: item.parent ?? { coverage: 'absent' }, links: item.links ?? { coverage: 'observed', entries: [] },
+      stateCategory: item.stateCategory ?? 'unknown', milestones: item.milestones ?? { coverage: 'unknown' }, type: item.type ?? { name: 'Task' } })) };
+  await lifecycle(page, 'azure-devops', ({ path, body }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } }
+    : body.kind === 'items' ? { json: tree } : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await page.locator('.item-picker').getByRole('checkbox', { name: 'Booking' }).first().check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await showSummary(page);
+  const summary = page.locator('.reading-summary');
+  const again = summary.getByRole('button', { name: 'Read again' });
+  for (const { type, kind } of types) await summary.getByRole('combobox', { name: 'Read as: ' + type.name }).selectOption(kind);
+  await again.click();
+  await showSummary(page);
+  await expect(again).toHaveCount(0);
+  const first = summary.getByRole('combobox', { name: 'Read as: ' + types[0].type.name });
+  await first.selectOption('');
+  await expect(again).toBeVisible();
+  await first.selectOption(types[0].kind);
+  await expect(again).toHaveCount(0);
 });

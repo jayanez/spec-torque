@@ -294,6 +294,30 @@ test('in a larger area the items to choose are found by their type, and the type
   assert.deepEqual([offered(await none.list), none.requests], [[], ['wiql', 'batch 200', 'levels', 'wiql']]);
 });
 
+test('the second query of a larger area adds only what the first batch did not hold, in order', async () => {
+  const found = await listing(many(401, id => id % 2 ? 'Task' : 'Risk')).list;
+  const ids = found.options.map(option => Number(option.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
+});
+
+test('only a refusal of the levels is a lack of permission, and any other failure is said apart', async () => {
+  const answering = async (levelsAnswer: () => unknown) => {
+    const found = await azureItems(async (url, body) => url.includes('/processconfiguration') ? levelsAnswer()
+      : url.includes('/wiql') ? { workItems: [{ id: 1 }] }
+        : { value: [{ id: 1, fields: { 'System.Title': 'One', 'System.WorkItemType': 'Task' } }] }, 'sandbox', 'Lab', 'Lab');
+    const shown = presentable(found);
+    return [shown.refused, shown.unreadLevels];
+  };
+  const failing = (message: string) => () => { throw new Error(message); };
+  for (const status of [401, 403]) assert.deepEqual(await answering(failing('Lifecycle provider returned HTTP ' + status + '.')), [true, undefined]);
+  for (const answer of [failing('Lifecycle provider returned HTTP 404.'), failing('Lifecycle provider returned HTTP 503.'),
+    failing('Lifecycle provider request failed.'), () => ({ nothing: true }), () => undefined]) {
+    assert.deepEqual(await answering(answer), [undefined, true]);
+  }
+  assert.deepEqual(await answering(() => levels), [undefined, undefined]);
+});
+
 test('an omitted row is not offered nor counted as a type, and the list is incomplete', async () => {
   const found = await listing([[1, 'Task'], [2, 'Bug']], [2]).list;
   assert.deepEqual([found.options.map(option => option.id), found.limited, found.unread], [['1'], true, []]);

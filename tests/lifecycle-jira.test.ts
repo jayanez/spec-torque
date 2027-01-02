@@ -246,6 +246,17 @@ test('issues of a type that is not read do not take the places of those that can
   assert.deepEqual([whole.options.filter(option => !option.disabled).length, whole.limited, whole.uncounted], [200, false, undefined]);
 });
 
+for (const [type, uncounted] of [['Story', undefined], ['Risk', true]] as const) {
+  test(`a whole list with more than 200 issues of type ${type} is cut, and says so`, async () => {
+    const page = (from: number, count: number) => keys(from, count).map(key => ({ key, fields: { issuetype: { name: type, subtask: false } } }));
+    // A page of types that are not read does not end the list; one of 200 that are read does, so the last is short.
+    const answers = [{ issues: page(1, 150), nextPageToken: 'a' }, { issues: page(151, 51), isLast: true }];
+    let asked = 0;
+    const found = await jiraItems(async () => answers[asked++], site, 'LAB');
+    assert.deepEqual([found.options.length, found.limited, found.uncounted], [200, true, uncounted]);
+  });
+}
+
 test('one list of issues never asks for more than 10 pages', async () => {
   const run = pages(...Array.from({ length: 30 }, (_, n) => ({ keys: keys(n + 1, 1), next: 't' + n })));
   const result = await run.list();

@@ -38,8 +38,8 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    su recuento. Su control dice **Sin leer**, y sus elementos quedan fuera, hasta
    que elijas en él una clase. En un área de Azure de más de 400 elementos, y cuando una lista de Jira
    se detiene antes del final, un tipo no lleva recuento. Un elemento cuyo tipo no
-   envió el proveedor también se cuenta ahí, sin control. Cuando Azure rechaza los
-   niveles del backlog, que dicen qué es cada tipo, la lista lo dice. La elección se guarda solo para esta conexión y este
+   envió el proveedor también se cuenta ahí, sin control. Cuando Azure rechaza o no da
+   los niveles del backlog, que dicen qué es cada tipo, la lista lo dice. La elección se guarda solo para esta conexión y este
    proyecto; no se almacena ni se escribe nada en el proveedor. Filtra la lista y
    marca los elementos que quieras leer, o añade identificadores a mano.
    **Recargar lista** la pide de nuevo al proveedor y conserva tu selección. Un

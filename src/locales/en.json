@@ -233,6 +233,7 @@
       "parentNotRead": "Parent not read",
       "addChildren": "Add their children ({{count}})",
       "noCriteriaOption": "None: use the description",
+      "levelsUnread": "The backlog levels of the process were not read.",
       "readAgain": "Read again"
     },
     "review-heading": "Wording review of mapped fields",

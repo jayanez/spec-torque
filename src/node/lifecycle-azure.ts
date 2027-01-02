@@ -347,7 +347,6 @@ export async function azureItems(get: ProviderRequest, tenant: string, project: 
     const more = found.slice(0, listLimit).filter(id => !asked.includes(id));
     if (more.length) rows.push(...await batch(more));
     asked.push(...more);
-    rows.sort((a, b) => a.id - b.id);
   }
   // Azure returns the type of every row. One without it is offered, and the read names it if it is not captured.
   const unread = new Map<string, number>();
@@ -367,8 +366,9 @@ export async function azureItems(get: ProviderRequest, tenant: string, project: 
     }];
   });
   // An item the provider leaves out of the batch is not listed, and the list says it is incomplete.
+  const refused = process?.status === 'HTTP 401' || process?.status === 'HTTP 403';
   const listed: Discovery = { options, limited: !counted || choosable > listLimit || rows.length < asked.length,
-    ...(process?.status === 'HTTP 401' || process?.status === 'HTTP 403' ? { refused: true } : {}) };
+    ...(refused ? { refused } : process && !levels ? { unreadLevels: true } : {}) };
   return counted ? { ...listed, unread: [...unread].map(([type, count]) => ({ type, count })) } : { ...listed, uncounted: true };
 }
 
