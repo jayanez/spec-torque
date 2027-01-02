@@ -295,7 +295,8 @@ test('without features, what was not read or cannot be assessed is still said', 
 test('--output is readable by its owner only', async () => {
   const path = join(folder, 'private.md');
   ok([fixture('jira-cloud-en-1.1'), '--output', path]);
-  assert.equal((await stat(path)).mode & 0o777, 0o600);
+  // Windows has no such mode: there the file has the permissions of its folder.
+  if (process.platform !== 'win32') assert.equal((await stat(path)).mode & 0o777, 0o600);
 });
 
 test('an item without a key is named by its title, with its ID where --feature needs it', async () => {
