@@ -15,10 +15,7 @@ import { failedGates, minimumScore, type Thresholds } from './core/gate.js';
 import { captureAgeText, notReadLines, type SourceSnapshotV1 } from './core/lifecycle.js';
 import { defaultProfile } from './core/lifecycle-defaults.js';
 import { LIST_KINDS, listRecord, listText, type ListKind } from './core/lifecycle-list.js';
-import { listLifecycle, providerFailure, requireNoCredential, signInAsRefusal } from './node/lifecycle-list.js';
-import { jiraApiBase } from './node/lifecycle-jira.js';
-import { credentials } from './node/lifecycle-read.js';
-import { paced } from './node/lifecycle-transport.js';
+import { cliFetcher, listLifecycle, providerFailure, requireNoCredential, scopedRead } from './node/lifecycle-cli.js';
 import { readLifecycleFile, readSourceSnapshot } from './node/lifecycle-snapshot.js';
 import { t } from './core/i18n.js';
 import { realpath } from 'node:fs/promises';
@@ -147,7 +144,7 @@ async function main() {
     if (scoped && (explicitSource !== 'jira-cloud' || values['account-id'])) {
       throw new Error(t(language, values['account-id'] ? 'lifecycle.connection.scopedNoWrite' : 'lifecycle.connection.scopedJira'));
     }
-    const fetcher = signInAsRefusal(fetch);
+    const fetcher = cliFetcher();
     const printCapture = (snapshot: SourceSnapshotV1) => {
       const output = snapshotFile(snapshot);
       requireNoCredential(output, process.env);
@@ -185,12 +182,7 @@ async function main() {
         console.log(snapshotJson({ accountId: (await connectLifecycleUpdates(request, undefined, fetcher)).accountId }, 2));
         return;
       }
-      const operation = paced(fetcher);
-      credentials(request, process.env); // A missing credential stops before the site is asked anything.
-      // The token with scopes is sent to the gateway of the site only, once the site has said which one it is.
-      const live = scoped && request.provider === 'jira-cloud'
-        ? { ...request, apiBase: await jiraApiBase(request.tenant, true, operation) } : request;
-      printCapture(await readLifecycleProvider(live, undefined, operation, onLimit));
+      printCapture(await readLifecycleProvider(scoped ? await scopedRead(request, fetcher) : request, undefined, fetcher, onLimit));
     } catch (error) { throw providerFailure(error); }
     return;
   }

@@ -1,12 +1,13 @@
-// The lists that the CLI shows of a connection. The list operations are the ones of the Workbench; this only checks the
-// scope that a person gave and builds the connection. Nothing is requested unless a person runs the command.
+// The provider connections of CLI commands: how `lifecycle-read` and `lifecycle-list` leave, and the lists that
+// `lifecycle-list` shows. The list operations are the ones of the Workbench; this only checks the scope that a person gave.
+// Nothing is requested unless a person runs the command.
 import { LifecycleChoiceError } from '../core/lifecycle-defaults.js';
 import type { ListKind, ProviderList } from '../core/lifecycle-list.js';
 import { readableArea, readableProject, webLabel } from '../core/lifecycle-provider.js';
 import { azureAreaInProject, azureBase, azureOrigin, azureProject } from './lifecycle-azure.js';
 import { azureAreas, azureItems, jiraFields, jiraItems, jiraProjectKeyPattern } from './lifecycle-discover.js';
 import { jiraApiBase, jiraOrigin, jiraProject } from './lifecycle-jira.js';
-import { credentials } from './lifecycle-read.js';
+import { credentials, type LifecycleReadRequest } from './lifecycle-read.js';
 import { isSignIn, paced, reflectsCredential, transport } from './lifecycle-transport.js';
 
 type Provider = ProviderList['provider'];
@@ -32,6 +33,16 @@ export const signInAsRefusal = (fetcher: typeof fetch): typeof fetch => async (u
   await response.body?.cancel();
   return new Response(null, { status: 401 });
 };
+
+/** The fetcher of one CLI command: a sign-in answer is a refused credential, and its requests share one total wait. */
+export const cliFetcher = () => paced(signInAsRefusal(fetch));
+
+/** A read with a Jira token with scopes: the gateway of the site is where every request with the token goes. The site
+ *  is asked which one it is without a credential, and only when there is one to send. */
+export async function scopedRead(request: LifecycleReadRequest, fetcher: typeof fetch): Promise<LifecycleReadRequest> {
+  credentials(request, process.env);
+  return request.provider === 'jira-cloud' ? { ...request, apiBase: await jiraApiBase(request.tenant, true, fetcher) } : request;
+}
 
 /** Refuses an output that holds the credential of the environment, as a session does. */
 export function requireNoCredential(output: string, env: NodeJS.ProcessEnv) {
