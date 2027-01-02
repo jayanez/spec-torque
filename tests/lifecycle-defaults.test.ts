@@ -292,6 +292,19 @@ test('a child that was not read and that members of several features name is a g
   }
 });
 
+test('a card that can be in no feature hides neither another parent nor what hangs from it', () => {
+  const hidden: LifecycleItemV1 = { ...github('h', 'task', { coverage: 'forbidden' }, ['s']), coverage: 'unknown',
+    fields: [{ id: 'content-id', coverage: 'forbidden' }, { id: 'body', coverage: 'forbidden' }] };
+  for (const card of [pullRequest('p', undefined, ['s']), archivedCard('p', undefined, ['s'])]) for (const order of [[hidden, card], [card, hidden]]) {
+    const snapshot = capture([story('s', { coverage: 'unknown' }, closed), ...order], [], 'github-projects');
+    assert.deepEqual(defaultFeatures(snapshot), [{ id: 'h', items: ['s'], unplaced: ['h'] }]);
+    assert.deepEqual(holds(snapshot, 'f', ['s']), ['h', 's']);
+  }
+  // Two features name the card, and only the card names what was not read.
+  const shared = capture([epic('1', ['old']), epic('2', ['old']), archivedCard('old', undefined, ['77'])], [], 'github-projects');
+  assert.deepEqual(defaultFeatures(shared), [{ id: '1', items: ['77'] }, { id: '2', items: ['77'] }]);
+});
+
 /** A fixed generator, so that a failure is repeated. */
 const random = (seed: number) => () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
 

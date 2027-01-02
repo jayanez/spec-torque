@@ -44,7 +44,8 @@ function captureTree(snapshot: SourceSnapshotV1) {
 
   const above = new Map<string, string>(), recorded = new Map<string, string>(), namers = new Map<string, Set<string>>();
   for (const item of snapshot.items) for (const link of linksOf(item).entries) if (link.kind === 'child') {
-    above.set(link.target, item.id);
+    // A card that can be in no feature does not hide another item that names the same child, whatever their order.
+    if (!above.has(link.target) || !ineligible.has(item.id)) above.set(link.target, item.id);
     const known = namers.get(link.target);
     if (known) known.add(item.id); else namers.set(link.target, new Set([item.id]));
   }
