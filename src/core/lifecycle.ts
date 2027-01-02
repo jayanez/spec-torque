@@ -22,10 +22,12 @@ export const sourceIdentitySchema = z.strictObject({
 });
 
 const line = z.number().int().positive().max(100_000);
-const sourceEvidenceSchema = z.strictObject({
+/** Characters of the recorded value of one field. */
+export const FIELD_VALUE_LIMIT = 100_000;
+export const sourceEvidenceSchema = z.strictObject({
   format: z.enum(['text', 'markdown', 'html', 'adf-json']),
   revision,
-  original: z.string().min(1).max(100_000),
+  original: z.string().min(1).max(FIELD_VALUE_LIMIT),
   firstLine: line,
   historyIds: z.array(sourceIdentifier).max(100).refine(ids => new Set(ids).size === ids.length).optional(),
 });
@@ -311,7 +313,8 @@ export function fittingItems(items: readonly LifecycleItemV1[], members: Omit<So
   return items.length;
 }
 
-export function sourceExcerpt(evidence: SourceEvidenceV1, firstLine: number, lastLine = firstLine): string | undefined {
+/** Where lines of a field, numbered from `evidence.firstLine`, are in its original value, without the last line break. */
+export function sourceSpan(evidence: SourceEvidenceV1, firstLine: number, lastLine = firstLine): { start: number; end: number } | undefined {
   const from = firstLine - evidence.firstLine;
   const to = lastLine - evidence.firstLine;
   if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to < from) return undefined;
@@ -323,7 +326,12 @@ export function sourceExcerpt(evidence: SourceEvidenceV1, firstLine: number, las
   }
   ends.push(evidence.original.length);
   if (to >= ends.length) return undefined;
-  return evidence.original.slice(starts[from], ends[to]);
+  return { start: starts[from], end: ends[to] };
+}
+
+export function sourceExcerpt(evidence: SourceEvidenceV1, firstLine: number, lastLine = firstLine): string | undefined {
+  const span = sourceSpan(evidence, firstLine, lastLine);
+  return span && evidence.original.slice(span.start, span.end);
 }
 
 export function inspectSourceSnapshot(snapshot: SourceSnapshotV1, itemId?: string) {
