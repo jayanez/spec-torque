@@ -29,12 +29,12 @@ const items: Record<'azure-devops' | 'jira-cloud', object[]> = {
   'azure-devops': [
     { id: '4', name: 'Hold a booking', detail: '#4 · User Story · Active' },
     { id: '5', name: 'Charge a booking', detail: '#5 · Task · New' },
-    { id: '6', name: 'Release plan', detail: '#6 · Feature · New', disabled: true },
+    { id: '6', name: 'Release plan', detail: '#6 · Feature · New', disabled: true, type: { name: 'Feature' } },
   ],
   'jira-cloud': [
     { id: 'LAB-1', name: 'Hold a booking', detail: 'LAB-1 · Story · Done' },
     { id: 'LAB-2', name: 'Charge a booking', detail: 'LAB-2 · Task · To Do' },
-    { id: 'LAB-3', name: 'Release plan', detail: 'LAB-3 · Epic · To Do', disabled: true },
+    { id: 'LAB-3', name: 'Release plan', detail: 'LAB-3 · Epic · To Do', disabled: true, type: { name: 'Epic' } },
   ],
 };
 const fields = [
@@ -90,13 +90,13 @@ const words = {
   en: {
     repository: 'Local repository', sources: 'Sources', token: 'Access token', connect: 'Connect', connected: 'Connected as fixture-viewer',
     organization: 'Azure DevOps organization', site: 'Jira site', email: 'Jira account email', kind: 'Credential type',
-    githubProject: 'Personal Project', project: 'Project', area: 'Area path', criteria: 'Acceptance criteria field',
+    githubProject: 'Personal Project', project: 'Project', area: 'Area path', criteria: 'Acceptance criteria field (optional)',
     manual: 'Add IDs manually', ids: 'Item IDs, separated by commas', read: 'Read and open in Analyze',
   },
   es: {
     repository: 'Repositorio local', sources: 'Fuentes', token: 'Token de acceso', connect: 'Conectar', connected: 'Conectado como fixture-viewer',
     organization: 'Organización de Azure DevOps', site: 'Sitio de Jira', email: 'Correo de la cuenta de Jira', kind: 'Tipo de credencial',
-    githubProject: 'Project personal', project: 'Proyecto', area: 'Ruta de área', criteria: 'Campo de criterios de aceptación',
+    githubProject: 'Project personal', project: 'Proyecto', area: 'Ruta de área', criteria: 'Campo de criterios de aceptación (opcional)',
     manual: 'Añadir IDs a mano', ids: 'IDs de elementos, separados por comas', read: 'Leer y abrir en Analizar',
   },
 } as const;
@@ -381,7 +381,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
       await pick(page, 'Area path', 'Lab\\Booking');
     } else {
       await expect(page.getByRole('combobox', { name: 'Project' })).toHaveValue('Laboratory · LAB');
-      await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue(/customfield_12345 · suggested$/);
+      await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue(/suggested$/);
     }
     const discovered = azure ? ['discover:areas', 'discover:items', 'discover:items'] : ['discover:fields', 'discover:items'];
     await expect.poll(paths).toEqual(['connect', 'connect', ...discovered]);
@@ -410,7 +410,7 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     expect(paths()).toEqual(['connect', 'connect', ...discovered, 'read', 'disconnect']);
   });
 
-  test(`${provider} item checklist filters, selects what is shown, refuses unsupported items and adds manual IDs`, async ({ page, workspace: { url } }) => {
+  test(`${provider} item checklist filters, selects what is shown, leaves out unread types and adds manual IDs`, async ({ page, workspace: { url } }) => {
     const { last } = await lifecycle(page, provider);
     await openProvider(page, url, provider);
     await authenticate(page, provider);
@@ -419,14 +419,10 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     const picker = page.locator('.item-picker');
     const checkboxes = picker.getByRole('checkbox');
     const count = picker.getByRole('status');
-    await expect(checkboxes).toHaveCount(3);
+    await expect(checkboxes).toHaveCount(2);
     await expect(count).toHaveText('0 selected');
-
-    const refused = picker.getByRole('checkbox', { name: 'Release plan' });
-    await expect(refused).toBeDisabled();
-    await expect(picker.locator('label.unavailable')).toContainText('This item type is not read.');
-    await refused.click({ force: true });
-    await expect(refused).not.toBeChecked();
+    await expect(picker.locator('.type-list')).toHaveText(new RegExp('^' + (azure ? 'Feature' : 'Epic') + ' · 1'));
+    await expect(picker.getByRole('heading', { name: 'Other types' })).toHaveCount(1);
 
     const filter = picker.getByRole('searchbox', { name: 'Filter items' });
     await filter.fill('CHARGE');
@@ -437,10 +433,8 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
     await expect(picker.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
     await expect(picker.getByRole('checkbox', { name: 'Hold a booking' })).not.toBeChecked();
 
-    // Everything shown includes the unsupported item, which stays out of the selection.
     await picker.getByRole('button', { name: 'Select all shown' }).click();
     await expect(count).toHaveText('2 selected');
-    await expect(refused).not.toBeChecked();
 
     await page.getByText('Add IDs manually').click();
     const manual = page.getByLabel('Item IDs, separated by commas');
@@ -626,30 +620,29 @@ test('a credential that sees no projects is told so', async ({ page, workspace: 
   await expect(page.getByRole('button', { name: 'Read and open in Analyze' })).toHaveCount(0);
 });
 
-test('a Jira site without a criteria field explains it and offers no items', async ({ page, workspace: { url } }) => {
-  const { paths } = await lifecycle(page, 'jira-cloud', ({ body }) => body.kind === 'fields' ? { json: list([]) } : undefined);
+test('a Jira site without a criteria field reads the description only', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'jira-cloud', ({ body }) => body.kind === 'fields' ? { json: list([]) } : undefined);
   await openProvider(page, url, 'jira-cloud');
   await authenticate(page, 'jira-cloud');
-  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Laboratory · LAB');
-  await expect(step(page, 'Choose the scope').getByRole('status')).toContainText('This site has no paragraph custom field.');
-  // The items were listed, so their absence is a decision of the assistant and not a list still on its way.
-  await expect.poll(paths).toEqual(['connect', 'discover:fields', 'discover:items']);
-  await expect(page.locator('.connect-status')).toHaveText('');
-  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveCount(0);
-  await expect(page.locator('.item-picker')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Read and open in Analyze' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field (optional)' })).toHaveValue('None: use the description');
+  await page.locator('.item-picker').getByRole('checkbox', { name: 'Hold a booking' }).check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  expect(last('read')!.scope).toEqual({ project: 'LAB', ids: ['LAB-1'] });
 });
 
-test('a Jira site without a suggested criteria field lists items once one is chosen', async ({ page, workspace: { url } }) => {
-  await lifecycle(page, 'jira-cloud', ({ body }) => body.kind === 'fields'
-    ? { json: list([{ id: 'customfield_10001', name: 'Notes' }, { id: 'customfield_10002', name: 'Details' }]) } : undefined);
+test('a Jira site without a suggested criteria field uses the description until one is chosen', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'jira-cloud', ({ body }) => body.kind === 'fields'
+    ? { json: list([{ id: 'customfield_10001', name: 'Notes' }, { id: 'customfield_10002', name: 'Notes' }]) } : undefined);
   await openProvider(page, url, 'jira-cloud');
   await authenticate(page, 'jira-cloud');
-  await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Laboratory · LAB');
-  await expect(page.locator('.connect-status')).toHaveText('');
-  await expect(page.locator('.item-picker')).toHaveCount(0);
-  await pick(page, 'Acceptance criteria field', 'Notes · customfield_10001');
+  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field (optional)' })).toHaveValue('None: use the description');
   await expect(page.locator('.item-list')).toBeVisible();
+  // Two fields of one name are told apart by their identifier.
+  await pick(page, 'Acceptance criteria field (optional)', 'Notes · customfield_10002');
+  await page.locator('.item-picker').getByRole('checkbox', { name: 'Hold a booking' }).check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  expect(last('read')!.scope!.criteriaField).toBe('customfield_10002');
 });
 
 test('a scope without stories or tasks says so and still takes IDs by hand', async ({ page, workspace: { url } }) => {
@@ -658,7 +651,7 @@ test('a scope without stories or tasks says so and still takes IDs by hand', asy
   await authenticate(page, 'azure-devops');
   await pick(page, 'Project', 'Lab');
   const picker = page.locator('.item-picker');
-  await expect(picker.getByRole('status')).toHaveText('No stories or tasks in this scope.');
+  await expect(picker.getByRole('status')).toHaveText('No items in this scope.');
   // The project's own area is chosen first, and its items may all be in an area below it.
   const areaOnly = picker.getByText('Only items directly in this area are listed. For those in an area below it, choose that area.');
   await expect(areaOnly).toBeVisible();
@@ -1348,14 +1341,14 @@ test('a Jira session the server has ended keeps the project, criteria field and 
   await openProvider(page, url, 'jira-cloud');
   await authenticate(page, 'jira-cloud');
   // Not the suggested field, so keeping it cannot be mistaken for choosing the default again.
-  await pick(page, 'Acceptance criteria field', 'Notes · customfield_10001');
+  await pick(page, 'Acceptance criteria field (optional)', 'Notes');
   await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
   const read = page.getByRole('button', { name: 'Read and open in Analyze' });
   await read.click();
   await expect(page.getByRole('alert')).toContainText('your choices are kept');
   await authenticate(page, 'jira-cloud');
   await expect(page.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Laboratory · LAB');
-  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue('Notes · customfield_10001');
+  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue('Notes');
   await expect(page.getByRole('checkbox', { name: 'Charge a booking' })).toBeChecked();
   await read.click();
   await expect(page.locator('.capture-workspace')).toBeVisible();
@@ -1419,10 +1412,11 @@ for (const provider of ['azure-devops', 'jira-cloud'] as const) {
       await pick(page, w.area, 'Lab\\Booking');
     } else {
       await expect(page.getByRole('combobox', { name: w.project, exact: true })).toHaveValue('Laboratory · LAB');
-      await expect(page.getByRole('combobox', { name: w.criteria })).toHaveValue(/customfield_12345 · sugerido$/);
+      await expect(page.getByRole('combobox', { name: w.criteria })).toHaveValue(/sugerido$/);
     }
     const picker = page.locator('.item-picker');
-    await expect(picker.locator('label.unavailable')).toContainText('Este tipo de elemento no se lee.');
+    await expect(picker.locator('.type-list li')).toContainText((azure ? 'Feature' : 'Epic') + ' · 1');
+    await expect(picker.getByRole('heading', { name: 'Otros tipos' })).toHaveCount(1);
     await picker.getByRole('checkbox', { name: 'Hold a booking' }).check();
     await expect(picker.getByRole('status')).toHaveText('1 seleccionado');
     await picker.getByRole('button', { name: 'Seleccionar los mostrados' }).click();
@@ -1756,7 +1750,7 @@ const states: Record<string, { provider: Provider; answer?: Answer; reach: (page
   'scope step without a criteria field': { provider: 'jira-cloud', answer: ({ body }) => body.kind === 'fields' ? { json: list([]) } : undefined,
     reach: async (page, language) => {
       await authenticate(page, 'jira-cloud', language);
-      await expect(page.locator('.connect-scope').getByRole('status')).toBeVisible();
+      await expect(page.locator('.item-list')).toBeVisible();
     } },
   'item step': { provider: 'jira-cloud', answer: ({ body }) => body.kind === 'items' ? { json: list(items['jira-cloud'], true) } : undefined,
     reach: async (page, language) => {
@@ -2191,14 +2185,14 @@ test('the criteria field chosen for one Jira site is not carried to another', as
   await lifecycle(page, 'jira-cloud', endedByRead);
   await openProvider(page, url, 'jira-cloud');
   await authenticate(page, 'jira-cloud');
-  await pick(page, 'Acceptance criteria field', 'Notes · customfield_10001');
+  await pick(page, 'Acceptance criteria field (optional)', 'Notes');
   await page.getByRole('checkbox', { name: 'Charge a booking' }).check();
   await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
   await expect(page.getByRole('alert')).toContainText('The session ended.');
   await page.locator('input[name=tenant]').fill('another-site');
   await token(page).fill(secret);
   await token(page).press('Enter');
-  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue(/^Acceptance criteria · customfield_12345/);
+  await expect(page.getByRole('combobox', { name: 'Acceptance criteria field' })).toHaveValue(/^Acceptance criteria · suggested/);
 });
 
 test('a capture view opened in the last two minutes announces it once', async ({ page, workspace: { url } }) => {
@@ -2363,7 +2357,7 @@ test('an empty list can be reloaded', async ({ page, workspace: { url } }) => {
   await openProvider(page, url, 'azure-devops');
   await authenticate(page, 'azure-devops');
   await pick(page, 'Project', 'Lab');
-  await expect(page.getByText('No stories or tasks in this scope.')).toBeVisible();
+  await expect(page.getByText('No items in this scope.')).toBeVisible();
   await page.getByRole('button', { name: 'Reload list' }).click();
   await expect(page.locator('.item-list')).toBeVisible();
 });
@@ -2577,4 +2571,271 @@ test('a provider limit is explained beside its alert, not inside it', async ({ p
   await expect(alert).toContainText('has reached its connection limit');
   await expect(alert.getByRole('button')).toHaveCount(0);
   expect(await explained(page, page.locator('.provider-connection > .with-hint'))).toContain('holds up to 12');
+});
+
+// Types, hierarchy and selector (#471).
+const tree = { limited: false, unread: [{ type: 'Risk', count: 3 }], options: [
+  { id: '1', name: 'Booking', detail: '#1 · Epic · Active', type: { name: 'Epic' } },
+  { id: '4', name: 'Hold a booking', detail: '#4 · User Story · Active', type: { name: 'User Story' }, parent: '1' },
+  { id: '5', name: 'Charge a booking', detail: '#5 · Task · New', type: { name: 'Task' }, parent: '4' },
+  { id: '6', name: 'Double booking', detail: '#6 · Risk · New', type: { name: 'Risk' }, parent: '1', disabled: true },
+  { id: '7', name: 'Refund a booking', detail: '#7 · User Story · New', type: { name: 'User Story' }, parent: '99' },
+] };
+
+test('the selector shows the types that are not read, the items under their parents, and adds children', async ({ page, workspace: { url } }) => {
+  const { last } = await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? { json: tree } : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  const picker = page.locator('.item-picker');
+  const box = (name: string) => picker.getByRole('checkbox', { name });
+  await expect(picker.locator('.type-list li')).toContainText(['Risk · 3']);
+  await expect(picker.getByRole('heading', { name: 'Other types' })).toHaveCount(1);
+  await expect(picker.locator('.type-list')).not.toContainText('Not read:');
+  await expect(box('Double booking')).toHaveCount(0);
+  await expect(picker.locator('.item-list > li > ul > li > ul').getByRole('checkbox')).toHaveCount(1);
+  await expect(picker.locator('.item-list .unread-parent')).toHaveText(['Parent not read']);
+
+  const add = picker.getByRole('button', { name: /^Add their children/ });
+  await expect(add).toHaveCount(0);
+  await box('Booking').first().focus();
+  await page.keyboard.press('Space');
+  await expect(add).toHaveText('Add their children (2)');
+  await picker.getByRole('button', { name: 'More information: Add their children' }).press('Enter');
+  await expect(page.locator('.hint-card:popover-open')).toContainText('All levels under the selected items are added.');
+  await page.keyboard.press('Escape');
+  await add.press('Enter');
+  await expect(box('Hold a booking')).toBeChecked();
+  await expect(box('Charge a booking')).toBeChecked();
+  await expect(add).toHaveCount(0);
+  // The button is gone: focus is on the count, which says the result.
+  await expect(picker.locator('.item-count')).toBeFocused();
+  await expect(picker.locator('.item-count')).toHaveText('3 selected');
+
+  // A type gets a kind with the keyboard, and its items appear and can be chosen.
+  const readAs = picker.getByRole('combobox', { name: 'Read as: Risk' });
+  // "Read as" is said once, over the controls, and a control with no kind says so.
+  await expect(picker.locator('.types-head')).toHaveText('Other typesRead as');
+  await expect(picker.locator('.type-list')).not.toContainText('Read as');
+  await expect(readAs.locator('option:checked')).toHaveText('Not read');
+  const place = await readAs.boundingBox();
+  await readAs.selectOption('requirement');
+  expect((await readAs.boundingBox())!.x).toBeCloseTo(place!.x, 0);
+  await expect(picker.getByRole('heading', { name: 'Other types' })).toHaveCount(1);
+  await expect(box('Double booking')).toBeVisible();
+  await expect(picker.locator('.type-list')).toContainText('Risk · 3');
+  await expect(add).toHaveText('Add their children (1)');
+  await add.click();
+  await expect(box('Double booking')).toBeChecked();
+  // Taken back, its items leave the selection.
+  await readAs.selectOption('');
+  await expect(picker.locator('.item-count')).toHaveText('3 selected');
+  await readAs.selectOption('requirement');
+  await box('Double booking').check();
+  await noOverflow(page);
+  expect((await new AxeBuilder({ page }).include('.provider-connection').analyze()).violations).toEqual([]);
+
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  expect(last('read')!.scope).toEqual({ project: 'Lab', area: 'Lab', ids: ['1', '4', '5', '6'],
+    types: [{ type: { name: 'Risk' }, kind: 'requirement' }] });
+});
+
+test('a type that GitHub did not send is said in words and mapped from the capture summary', async ({ page, workspace: { url } }) => {
+  const base = await snapshotOf('github-projects');
+  const partial: SourceSnapshotV1 = { ...base, schemaVersion: '1.1', coverage: 'partial', milestones: { coverage: 'unknown', entries: [] },
+    unread: [{ reason: 'type-not-mapped', type: { name: 'REDACTED' }, count: 2, itemIds: ['PVTI_a', 'PVTI_b'] }],
+    items: base.items.filter(item => item.fields.some(field => field.id === 'title' && field.coverage === 'observed')).map(item => ({ ...item, parent: item.parent ?? { coverage: 'absent' }, links: item.links ?? { coverage: 'observed', entries: [] },
+      stateCategory: item.stateCategory ?? 'unknown', milestones: item.milestones ?? { coverage: 'unknown' }, type: item.type ?? { name: 'Task' } })) };
+  // As a reader returns it: a type with a kind is read, and is no longer among what was not.
+  const mapped: SourceSnapshotV1 = { ...partial, coverage: 'complete', unread: undefined, items: [...partial.items,
+    ...['PVTI_a', 'PVTI_b'].map(id => ({ ...partial.items[0], id, key: undefined, type: { name: 'REDACTED' }, kind: 'task' as const, dependencies: [], parent: { coverage: 'absent' as const } }))] };
+  const { last, calls } = await lifecycle(page, 'github-projects', ({ path, body }) => path === 'read'
+    ? { json: { connectionId, snapshot: (body.scope as { types?: unknown }).types ? mapped : partial, paginationLimited: false } } : undefined);
+  await openProvider(page, url, 'github-projects');
+  await authenticate(page, 'github-projects');
+  await pick(page, 'Personal Project', 'Booking · #7');
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await showSummary(page);
+  const summary = page.locator('.reading-summary');
+  await expect(summary).toContainText('Type not sent by GitHub · 2');
+  await expect(summary.getByRole('heading', { name: 'Other types' })).toHaveCount(1);
+  await expect(summary.getByRole('heading', { name: 'What is missing' })).toHaveCount(0);
+  await expect(page.locator('.capture-workspace')).not.toContainText('REDACTED', { useInnerText: true });
+  await expect(summary.getByRole('button', { name: 'Read again' })).toHaveCount(0);
+  const control = summary.getByRole('combobox', { name: 'Read as: Type not sent by GitHub' });
+  await expect(control.locator('option:checked')).toHaveText('Not read');
+  await control.selectOption('task');
+  // Mapped, and not read yet: the row stays with its count.
+  await expect(summary.locator('.type-list li')).toContainText(['Type not sent by GitHub · 2']);
+  await expect(control).toHaveValue('task');
+  await noOverflow(page);
+  expect((await new AxeBuilder({ page }).include('.reading-summary').analyze()).violations).toEqual([]);
+  await summary.getByRole('button', { name: 'Read again' }).press('Enter');
+  await expect.poll(() => calls.filter(call => call.path === 'read').length).toBe(2);
+  expect(last('read')!.scope).toEqual({ project: '7', types: [{ type: { name: 'REDACTED' }, kind: 'task' }] });
+  // Mapped and read: the row stays, with the kind in its control, and nothing is said not to be read.
+  await showSummary(page);
+  await expect(summary.locator('.type-list li')).toContainText(['Type not sent by GitHub · 2']);
+  await expect(control).toHaveValue('task');
+  await expect(summary.getByRole('heading', { name: 'Other types' })).toHaveCount(1);
+  await expect(summary.getByRole('heading', { name: 'What is missing' })).toHaveCount(0);
+  await expect(summary).not.toContainText('Types not read');
+  await expect(summary.getByRole('button', { name: 'Read again' })).toHaveCount(0);
+  await expect(page.locator('.capture-workspace')).not.toContainText('REDACTED', { useInnerText: true });
+  // Taken back, the row stays with its control and the focus, so that it can be read again without the mapping.
+  await control.focus();
+  await control.selectOption('');
+  await expect(summary.locator('.type-list li')).toContainText(['Type not sent by GitHub · 2']);
+  await expect(control).toBeFocused();
+  await expect(summary.getByRole('button', { name: 'Read again' })).toBeVisible();
+  await control.selectOption('task');
+  await expect(summary.getByRole('button', { name: 'Read again' })).toHaveCount(0);
+  // The next refresh keeps the choice.
+  await showList(page);
+  await expect(captureCard(page).getByRole('button', { name: 'Refresh' })).toBeVisible();
+  await captureCard(page).getByRole('button', { name: 'Refresh' }).click();
+  await expect.poll(() => calls.filter(call => call.path === 'read').length).toBe(3);
+  expect(last('read')!.scope).toEqual({ project: '7', types: [{ type: { name: 'REDACTED' }, kind: 'task' }] });
+  // Without a session there are no controls, and a type that was read is not listed as one that was not.
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await disconnect(page);
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await showSummary(page);
+  await expect(summary.getByRole('combobox')).toHaveCount(0);
+  await expect(summary.locator('.type-list')).toHaveCount(0);
+  await expect(summary).not.toContainText('Types not read');
+});
+
+test('adding all the levels stops at what one read holds and says how many are left out', async ({ page, workspace: { url } }) => {
+  const options = [{ id: '1', name: 'Booking', detail: '#1 · Epic', type: { name: 'Epic' } },
+    ...Array.from({ length: 600 }, (_, index) => ({ id: String(index + 2), name: 'Story ' + index, detail: 'Story', type: { name: 'User Story' }, parent: index ? '2' : '1' }))];
+  await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? { json: { options, limited: false } } : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  const picker = page.locator('.item-picker');
+  await picker.getByRole('checkbox', { name: 'Booking' }).check();
+  await picker.getByRole('button', { name: 'Add their children (499)', exact: true }).click();
+  await expect(picker.locator('.item-count')).toHaveText('500 selected');
+  // With no room, there is nothing to add: not a button that adds none.
+  await expect(picker.getByRole('button', { name: /^Add their children/ })).toHaveCount(0);
+  await expect(page.locator('.selection-cut')).toHaveText('101 items were not added: one read holds up to 500.');
+});
+
+test('the introduction of Azure and Jira does not name only stories and tasks', async ({ page, workspace: { url } }) => {
+  await openProvider(page, url, 'azure-devops');
+  for (const provider of ['azure-devops', 'jira-cloud'] as const) {
+    await source(page, provider).click();
+    await expect(page.getByText('Read items from one project, with their descriptions and acceptance criteria.', { exact: true })).toBeVisible();
+  }
+});
+
+const picking = async (page: Page, url: string, provider: 'azure-devops' | 'jira-cloud', listing: object) => {
+  const api = await lifecycle(page, provider, ({ body }) => body.kind === 'items' ? { json: listing } : undefined);
+  await openProvider(page, url, provider);
+  await authenticate(page, provider);
+  // Jira has one project here, which is chosen without asking.
+  if (provider === 'azure-devops') await pick(page, 'Project', 'Lab');
+  return { ...api, picker: page.locator('.item-picker') };
+};
+
+test('an item without a type is said, with no control to map it', async ({ page, workspace: { url } }) => {
+  const { picker } = await picking(page, url, 'jira-cloud', { limited: false, options: [{ id: 'LAB-9', name: 'Lost', detail: 'LAB-9', disabled: true }] });
+  await expect(picker.locator('.type-list li')).toHaveText(['Type not sent by the provider · 1']);
+  await expect(picker.locator('.types-head')).toHaveText('Other types');
+  await expect(picker.getByRole('combobox')).toHaveCount(0);
+  await expect(picker.getByRole('button', { name: 'Reload list' })).toBeVisible();
+});
+
+test('two types with one name have a control each that says which', async ({ page, workspace: { url } }) => {
+  const risk = (id: string, type: string) => ({ id, name: id, detail: id, type: { name: 'Risk', id: type }, disabled: true });
+  const { picker } = await picking(page, url, 'jira-cloud', { limited: false, options: [risk('LAB-1', '10'), risk('LAB-2', '11')] });
+  await expect(picker.locator('.type-list li span')).toHaveText(['Risk 1 · 1', 'Risk 2 · 1']);
+  await expect(picker.getByRole('combobox', { name: 'Read as: Risk 1' })).toHaveCount(1);
+  await expect(picker.getByRole('combobox', { name: 'Read as: Risk 2' })).toHaveCount(1);
+});
+
+test('a list without the levels of the process says why no type is read', async ({ page, workspace: { url } }) => {
+  await picking(page, url, 'azure-devops', { ...tree, refused: true, unreadLevels: true });
+  const connection = page.locator('.provider-connection');
+  await expect(connection.getByRole('status').filter({ hasText: 'The provider refused this request.' }))
+    .toHaveText('The provider refused this request. Check the permissions of the token for this project.');
+  await expect(connection.getByText('The backlog levels of the process were not read.')).toHaveCount(0);
+  await noOverflow(page);
+  expect((await new AxeBuilder({ page }).include('.provider-connection').analyze()).violations).toEqual([]);
+});
+
+for (const [language, heading, project, line] of [['en', 'Other types', 'Project', 'The backlog levels of the process were not read.'],
+  ['es', 'Otros tipos', 'Proyecto', 'No se leyeron los niveles del backlog del proceso.']] as const) {
+  test(`${language} levels that could not be read for another reason are said over the types`, async ({ page, workspace: { url } }, info) => {
+    await lifecycle(page, 'azure-devops', ({ body }) => body.kind === 'items' ? { json: { ...tree, unreadLevels: true } } : undefined, language);
+    await openProvider(page, url, 'azure-devops', language);
+    await authenticate(page, 'azure-devops', language);
+    await pick(page, project, 'Lab');
+    const connection = page.locator('.provider-connection');
+    const notice = connection.getByRole('status').filter({ hasText: line });
+    await expect(notice).toHaveText(line);
+    await expect(connection).not.toContainText(language === 'en' ? 'The provider refused' : 'El proveedor rechazó');
+    const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+    expect(await top(notice)).toBeLessThan(await top(connection.getByRole('heading', { name: heading })));
+    await noOverflow(page);
+    expect((await new AxeBuilder({ page }).include('.provider-connection').analyze()).violations).toEqual([]);
+  });
+}
+
+test('mapping a type keeps what was added by hand of another type', async ({ page, workspace: { url } }) => {
+  const other = { id: '8', name: 'Open question', detail: '#8 · Issue', type: { name: 'Issue' }, disabled: true };
+  const { picker } = await picking(page, url, 'azure-devops', { limited: false, options: [...tree.options, other] });
+  await page.getByText('Add IDs manually').click();
+  await page.getByLabel('Item IDs, separated by commas').fill('8');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await picker.getByRole('combobox', { name: 'Read as: Risk' }).selectOption('decision');
+  await expect(picker.locator('.item-count')).toHaveText('1 selected');
+});
+
+test('a refresh of the capture keeps a mapping of the selector that no read has used', async ({ page, workspace: { url } }) => {
+  const { picker, calls } = await picking(page, url, 'azure-devops', tree);
+  await picker.getByRole('checkbox', { name: 'Booking' }).first().check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  const readAs = picker.getByRole('combobox', { name: 'Read as: Risk' });
+  await readAs.selectOption('requirement');
+  await picker.getByRole('checkbox', { name: 'Double booking' }).check();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await showList(page);
+  await captureCard(page).getByRole('button', { name: 'Refresh' }).click();
+  await expect.poll(() => calls.filter(call => call.path === 'read').length).toBe(2);
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await expect(readAs).toHaveValue('requirement');
+  await expect(picker.getByRole('checkbox', { name: 'Double booking' })).toBeChecked();
+});
+
+test('a mapping taken back and chosen again is no change, whatever the order', async ({ page, workspace: { url } }) => {
+  const types = [{ type: { name: 'Risk' }, kind: 'decision' }, { type: { name: 'Issue' }, kind: 'task' }];
+  const base = await snapshotOf('azure-devops');
+  const unread = types.map(({ type }, index) => ({ reason: 'type-not-mapped' as const, type, count: 1, itemIds: [String(90 + index)] }));
+  const snapshot: SourceSnapshotV1 = { ...base, schemaVersion: '1.1', coverage: 'partial', milestones: { coverage: 'unknown', entries: [] }, unread,
+    items: base.items.map(item => ({ ...item, parent: item.parent ?? { coverage: 'absent' }, links: item.links ?? { coverage: 'observed', entries: [] },
+      stateCategory: item.stateCategory ?? 'unknown', milestones: item.milestones ?? { coverage: 'unknown' }, type: item.type ?? { name: 'Task' } })) };
+  await lifecycle(page, 'azure-devops', ({ path, body }) => path === 'read' ? { json: { connectionId, snapshot, paginationLimited: false } }
+    : body.kind === 'items' ? { json: tree } : undefined);
+  await openProvider(page, url, 'azure-devops');
+  await authenticate(page, 'azure-devops');
+  await pick(page, 'Project', 'Lab');
+  await page.locator('.item-picker').getByRole('checkbox', { name: 'Booking' }).first().check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await showSummary(page);
+  const summary = page.locator('.reading-summary');
+  const again = summary.getByRole('button', { name: 'Read again' });
+  for (const { type, kind } of types) await summary.getByRole('combobox', { name: 'Read as: ' + type.name }).selectOption(kind);
+  await again.click();
+  await showSummary(page);
+  await expect(again).toHaveCount(0);
+  const first = summary.getByRole('combobox', { name: 'Read as: ' + types[0].type.name });
+  await first.selectOption('');
+  await expect(again).toBeVisible();
+  await first.selectOption(types[0].kind);
+  await expect(again).toHaveCount(0);
 });

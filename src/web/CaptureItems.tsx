@@ -2,8 +2,11 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type 
 import { t, type MessageKey } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 import {
-  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemKey, itemReading, observed, projectField, searchItems, type CaptureSummary, type Field, type Filter, type Item, type Match,
+  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemKey, itemReading, noParentRead, observed, projectField, searchItems, type CaptureSummary, type Field, type Filter, type Item, type Match, type TreeRow,
 } from './capture-model.js';
+import { typeName } from './TypeMapper.js';
+import { REPRO_STEPS } from '../core/lifecycle-provider.js';
+import { PROJECT_FIELDS_FIELD } from '../core/lifecycle.js';
 
 const filterNames: Record<Filter, MessageKey> = {
   content: 'lifecycle.reading.chip.content', hidden: 'lifecycle.reading.chip.hidden',
@@ -49,6 +52,7 @@ const knownFields: Record<string, MessageKey> = {
   title: 'lifecycle.reading.fieldTitle', body: 'lifecycle.connection.fieldBody', state: 'lifecycle.connection.fieldState',
   'content-id': 'lifecycle.reading.fieldContentId', 'project-item-type': 'lifecycle.reading.fieldCardType',
   'project-archived': 'lifecycle.reading.fieldArchived', 'parent-project-item': 'lifecycle.reading.fieldParent',
+  [REPRO_STEPS]: 'lifecycle.reading.fieldRepro', [PROJECT_FIELDS_FIELD]: 'lifecycle.reading.fieldProjectFields',
 };
 /** What a person calls a field. An identifier is never its name. */
 export function fieldName(language: Language, field: Field) {
@@ -72,8 +76,8 @@ export function useMatches(items: Item[], { query, filter }: CaptureView) {
 }
 
 /** Search, filters and the list. The list is one control: arrows move in it, and it never holds another control. */
-export function CaptureItems({ language, items, names, matches, keys, view, onView, summary, selected, follow, onSelect, onOpen, onSummary, ref }: {
-  language: Language; items: Item[]; names: Map<string, string>; matches: Match[]; keys: Map<string, string>;
+export function CaptureItems({ language, tree, items, names, matches, keys, view, onView, summary, selected, follow, onSelect, onOpen, onSummary, ref }: {
+  language: Language; tree: Map<string, TreeRow>; items: Item[]; names: Map<string, string>; matches: Match[]; keys: Map<string, string>;
   view: CaptureView; onView: (view: CaptureView) => void; summary: CaptureSummary;
   selected?: string;
   /** The detail is beside the list, so it shows each item as a person moves. */
@@ -125,6 +129,8 @@ export function CaptureItems({ language, items, names, matches, keys, view, onVi
     }
   }
   const chips = FILTERS.filter(name => name === filter || (summary.filters[name] > 0 && summary.filters[name] < items.length));
+  // With no parent read anywhere, no row says it: the list does, unless the summary says it of every item.
+  const orphans = noParentRead(items) && !summary.relations.some(gap => gap.relation === 'parent');
   return <>
     {(items.length >= SEARCH_FROM || query) && <input ref={search} type="search" className="capture-search" value={query} autoComplete="off" spellCheck={false}
       aria-label={t(language, 'lifecycle.reading.search')} placeholder={t(language, 'lifecycle.reading.search')}
@@ -143,6 +149,7 @@ export function CaptureItems({ language, items, names, matches, keys, view, onVi
       <button type="button" className="quiet-action" onClick={clear}>{t(language, 'lifecycle.reading.clear')}</button></p>}
     <button type="button" className="capture-summary-row" aria-current={selected === undefined || undefined} onClick={onSummary}>
       <strong>{t(language, 'lifecycle.reading.summary')}</strong><small>{t(language, 'lifecycle.reading.summaryHint')}</small></button>
+    {orphans && <p className="capture-count">{t(language, 'lifecycle.reading.allItems.parent.unknown')}</p>}
     {matches.length ? <ul ref={list} role="listbox" tabIndex={0} className="capture-list" aria-label={t(language, 'lifecycle.connection.captureItems')}
       aria-activedescendant={option(active)} onKeyDown={move}>
       {matches.map(match => {
@@ -151,10 +158,18 @@ export function CaptureItems({ language, items, names, matches, keys, view, onVi
         const mark = reading === 'content' || reading === 'hidden' || reading === 'unread' ? marks[reading] : undefined;
         const details = [keys.get(item.id), itemType(language, item)].filter(Boolean).join(' · ');
         const found = foundIn(language, match);
-        return <li key={item.id} id={option(item.id)} role="option" aria-selected={item.id === selected}
+        const row = tree.get(item.id)!;
+        // A narrowed list holds only what matches, so it is not indented.
+        const depth = narrowed ? 0 : Math.min(row.depth, 4);
+        const parent = depth && item.parent?.coverage === 'observed' ? names.get(item.parent.id) : undefined;
+        return <li key={item.id} id={option(item.id)} role="option" aria-selected={item.id === selected} style={depth ? { paddingInlineStart: `${.7 + depth * 1.1}rem` } : undefined}
           className={item.id === active ? 'active' : undefined} onClick={() => { setAt(item.id); if (follow) onSelect(item.id); else onOpen(item.id); }}>
           <strong>{names.get(item.id)}</strong>
+          {parent && <span className="sr-only">{t(language, 'lifecycle.reading.partOf')} {parent}</span>}
           {(details || mark) && <small>{details && <span>{details}</span>}{mark && <em>{t(language, mark)}</em>}</small>}
+          {row.parentUnread && <small><em>{t(language, 'lifecycle.connection.parentNotRead')}</em></small>}
+          {row.notRead.map(entry => <small key={entry.type?.name ?? ''} className="below">{t(language, 'lifecycle.connection.typeNotRead',
+            { type: entry.type ? typeName(language, entry.type) : t(language, 'lifecycle.notRead.typeNotSent') })} · {entry.count}</small>)}
           {found && <small className="found">{found}</small>}
         </li>;
       })}

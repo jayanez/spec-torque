@@ -105,7 +105,7 @@
       "site": "Sitio de Jira",
       "project": "Proyecto",
       "area": "Ruta de área",
-      "criteria": "Campo de criterios de aceptación",
+      "criteria": "Campo de criterios de aceptación (opcional)",
       "noCriteriaField": "No se ha elegido un campo de criterios: solo se lee la descripción de cada incidencia.",
       "ids": "IDs de elementos, separados por comas",
       "authentication": "Tipo de credencial",
@@ -157,7 +157,6 @@
       "githubProject": "Project personal",
       "search": "Escribe para buscar",
       "noMatch": "Sin coincidencias",
-      "criteriaNone": "Este sitio no tiene campos personalizados de párrafo. Pregunta a quien administre Jira qué campo guarda los criterios de aceptación.",
       "suggested": "sugerido",
       "loading": "Cargando desde {{provider}}…",
       "noProjects": "Esta credencial no ve ningún proyecto. Comprueba sus permisos.",
@@ -168,8 +167,7 @@
       "selected_one": "{{count}} seleccionado",
       "selected_other": "{{count}} seleccionados",
       "areaOnly": "Solo se listan los elementos que están directamente en esta área. Para los de un área inferior, elige esa área.",
-      "noItems": "No hay historias ni tareas en este ámbito.",
-      "unsupportedType": "Este tipo de elemento no se lee.",
+      "noItems": "No hay elementos en este ámbito.",
       "manualIds": "Añadir IDs a mano",
       "add": "Añadir",
       "allCards": "Se lee el Project completo, hasta {{cards}} tarjetas o {{size}} MB.",
@@ -198,8 +196,8 @@
         "draft": "Pega un borrador y revísalo antes de que sea un archivo.",
         "snapshot": "Inspecciona sin conexión una captura exportada antes.",
         "public-github": "Lee el Markdown de un repositorio público. Sin token.",
-        "azure-devops": "Lee historias y tareas de un área, con sus descripciones y criterios de aceptación.",
-        "jira-cloud": "Lee historias y tareas de un proyecto, con sus descripciones y criterios de aceptación.",
+        "azure-devops": "Lee elementos de un proyecto, con sus descripciones y criterios de aceptación.",
+        "jira-cloud": "Lee elementos de un proyecto, con sus descripciones y criterios de aceptación.",
         "github-projects": "Lee las tarjetas e issues de uno de tus Projects personales.",
         "examples": "Prueba el Workbench con specs de ejemplo."
       },
@@ -226,7 +224,21 @@
       "rejected": "El proveedor ya no acepta esta credencial. Vuelve a conectar; tus elecciones se conservan.",
       "cut_one": "{{count}} elemento no se ha añadido: una lectura admite {{items}} como máximo.",
       "cut_other": "{{count}} elementos no se han añadido: una lectura admite {{items}} como máximo.",
-      "tooManyIds": "Escribe {{items}} IDs como máximo."
+      "tooManyIds": "Escribe {{items}} IDs como máximo.",
+      "typeNotRead": "Sin leer: {{type}}",
+      "readAs": "Leer como",
+      "readTypeAs": "Leer como: {{type}}",
+      "notReadOption": "Sin leer",
+      "typeNotSent": "Tipo no enviado por GitHub",
+      "typesNotRead": "Tipos sin leer",
+      "otherTypes": "Otros tipos",
+      "addChildrenTitle": "Añadir sus hijos",
+      "childrenLevels": "Se añaden todos los niveles por debajo de lo seleccionado.",
+      "parentNotRead": "Padre no leído",
+      "addChildren": "Añadir sus hijos ({{count}})",
+      "noCriteriaOption": "Ninguno: usar la descripción",
+      "levelsUnread": "No se leyeron los niveles del backlog del proceso.",
+      "readAgain": "Leer de nuevo"
     },
     "review-heading": "Revisión de redacción de los campos asociados",
     "field-reviewed": "texto revisado",
@@ -323,7 +335,7 @@
       "type": "tipo {{type}}",
       "typeNotSent": "tipo no enviado por el proveedor",
       "typeNotSentAs": "tipo no enviado por el proveedor (registrado como {{type}})",
-      "mapType": "Para leer un tipo, asigna su nombre en `types` de un perfil de fuente y captura de nuevo con `lifecycle-read --profile`.",
+      "mapType": "Para leer un tipo, elige «Leer como» en el resumen de la captura del Workbench, o asigna su nombre en `types` de un perfil de fuente y captura de nuevo con `lifecycle-read --profile`.",
       "reason": {
         "type-not-mapped": "tipo sin asignar",
         "outside-scope": "fuera del ámbito",
@@ -508,7 +520,8 @@
         "format": "Su texto se ha leído, pero no se pudo probar su formato: se conserva como HTML y no se actualiza.",
         "blank": "El campo existe en el origen, pero está vacío. No es un fallo de lectura.",
         "fieldStates": "Un campo sin marca se ha leído. Un aviso marca un valor que falta o cuyo formato no está probado; «Vacío» y «No aplica a este tipo» no son fallos. Selecciona el nombre de un campo para ver su identificador y, si tiene aviso, el motivo.",
-        "recorded": "La lectura registra por qué. Consulta «Evidencia como texto»."
+        "recorded": "La lectura registra por qué. Consulta «Evidencia como texto».",
+        "contentNamed": "El texto de todos los elementos de la lista está leído. Algunos datos no se recibieron: el resumen o el elemento los nombra."
       },
       "fieldContentId": "Identificador del contenido",
       "fieldCardType": "Tipo de tarjeta",
@@ -565,12 +578,15 @@
         "links": {
           "unknown": "Otros enlaces no leídos en ningún elemento",
           "partial": "Otros enlaces leídos en parte en todos los elementos"
-        }
+        },
+        "projectFields": "Otros campos del Project no recibidos en ningún elemento"
       },
       "relationCause": {
         "unknown": "La lectura no recibió esta relación. Puede existir en el origen.",
         "partial": "La lectura solo contiene algunos de estos enlaces. El origen puede tener más."
-      }
+      },
+      "fieldRepro": "Pasos de reproducción",
+      "fieldProjectFields": "Otros campos del Project"
     },
     "assess": {
       "usage": "lifecycle-assess requiere un archivo de captura y solo admite --profile, --feature, --plan-item o --plan-file, --language, --json y --output.",
