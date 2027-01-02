@@ -24,3 +24,7 @@ export {
 } from './core/lifecycle-assessment.js';
 export { defaultFeatures, defaultProfile } from './core/lifecycle-defaults.js';
 export { assessmentGaps, FILE_FORM_PRACTICES, groupFindings, lifecycleReport, type ItemWithoutIds } from './core/lifecycle-report.js';
+export {
+  assessLifecycleDrafts, checkLifecycleDraft, createLifecycleDraft, LifecycleDraftError, parseLifecycleDraft,
+  type DraftTarget, type LifecycleDraftV1,
+} from './core/lifecycle-draft.js';

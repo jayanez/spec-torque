@@ -97,7 +97,7 @@ const visible = (el: DefaultTreeAdapterTypes.Element) => el.namespaceURI === htm
     /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i.test(attr.value)));
 
 /** The fragment of an HTML value, and whether the parser found an error in it, in which case no text of it is read. */
-function htmlFragment(original: string) {
+export function htmlFragment(original: string) {
   let failed = false;
   const doc = parseFragment(original, { sourceCodeLocationInfo: true, onParseError: () => { failed = true; } });
   return { doc, failed };
@@ -270,6 +270,9 @@ function markedText(pieces: Run[]): string {
 const wrap = (text: string, open: string, close: string) =>
   text.slice(0, text.length - text.trimStart().length) + open + text.trim() + close + text.slice(text.trimEnd().length);
 
+/** Text of HTML or ADF as the projection writes it in a line. */
+export const collapsed = (text: string) => text.replace(/[ \t\r\n\f\u00a0]+/g, ' ').trim();
+
 /** The lines of a run of inline content; empty lines are dropped. A link over several runs or lines is written once. */
 function paragraph(pieces: Piece[], escape: ((text: string) => string) | undefined): MarkdownLine[] {
   const segments: Run[][] = [[]];
@@ -297,11 +300,11 @@ function paragraph(pieces: Piece[], escape: ((text: string) => string) | undefin
   }
   const lines: MarkdownLine[] = [];
   for (const { at, parts } of written) {
-    const text = parts.map(part => {
+    const text = collapsed(parts.map(part => {
       const { link } = part;
       if (!link || !part.text.trim()) return part.text;
       return wrap(part.text, first.get(link) === part ? '[' : '', last.get(link) === part ? `](${link.href})` : '');
-    }).join('').replace(/[ \t\r\n\f\u00a0]+/g, ' ').trim();
+    }).join(''));
     if (!text) continue;
     const written = escape ? escape(text) : text;
     // Escaped, a line that would start a block continues the line before for the engine: a blank line keeps it apart.
@@ -378,7 +381,7 @@ const listNumber = (value: unknown, otherwise: number) => /^-?\d{1,9}$/.test(Str
 
 type HtmlElement = DefaultTreeAdapterTypes.Element;
 type HtmlNode = DefaultTreeAdapterTypes.ChildNode;
-const htmlMarks = new Map<string, Mark>([['strong', strong], ['b', strong], ['em', emphasis], ['i', emphasis],
+export const htmlMarks = new Map<string, Mark>([['strong', strong], ['b', strong], ['em', emphasis], ['i', emphasis],
   ['s', struck], ['del', struck], ['strike', struck], ['sup', superscript], ['sub', subscript], ['code', code]]);
 const htmlPlain = new Set([...htmlInline, 'font', 'kbd', 'samp', 'var', 'q', 'label']);
 const htmlBlocks = new Set([...htmlContainers, 'blockquote', 'pre', 'hr', 'caption', 'details', 'summary', 'figure',
@@ -586,7 +589,8 @@ function htmlMarkdown(evidence: SourceEvidenceV1): FieldMarkdown {
   return result;
 }
 
-const adfPlainMarks = new Set(['underline', 'textColor', 'backgroundColor', 'annotation', 'border', 'fontSize']);
+/** Marks that Markdown does not write, so their text reads as plain. */
+export const adfPlainMarks = new Set(['underline', 'textColor', 'backgroundColor', 'annotation', 'border', 'fontSize']);
 const adfMarks = new Map<string, Mark>([['strong', strong], ['em', emphasis], ['strike', struck], ['code', code]]);
 const adfGroups = new Set(['doc', 'panel', 'layoutSection', 'layoutColumn', 'mediaSingle', 'mediaGroup']);
 const adfAttributes = (node: unknown): Record<string, unknown> => {
