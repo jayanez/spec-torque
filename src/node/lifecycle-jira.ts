@@ -197,9 +197,14 @@ export async function jiraApiBase(tenant: string, scoped: boolean, fetcher: type
   const site = jiraOrigin(tenant);
   if (!scoped) return site;
   const info = await send(fetcher, site + '/_edge/tenant_info', { headers: { Accept: 'application/json' } });
+  // A 404 is a site that does not exist, said as an answer without a cloud ID is. Any other refusal stays as it was.
   let answer: unknown;
-  if (info.ok) answer = await boundedJson(info, 10_000).catch(() => undefined);
-  else await info.body?.cancel();
+  if (!info.ok) {
+    await info.body?.cancel();
+    if (info.status !== 404) throw new Error('Could not resolve the Jira site.');
+  } else {
+    answer = await boundedJson(info, 10_000).catch(error => { if (!(error instanceof SyntaxError)) throw error; });
+  }
   const cloudId = z.object({ cloudId: projectGuid }).safeParse(answer).data?.cloudId;
   if (!cloudId) throw new LifecycleChoiceError('lifecycle.connection.noCloudId', { tenant: snapshotJson(tenant) });
   return 'https://api.atlassian.com/ex/jira/' + cloudId.toLowerCase();
