@@ -161,6 +161,49 @@ const asVersion11 = (edit: (item: Json) => void = () => {}) => (item: Json, copy
 };
 const context = { accountId: 'lab-operator', workspace: '/lab' };
 
+test('a first binding compares without a baseline, and leaves unread fields unknown', () => {
+  const { profile, local, change } = story();
+  // The sides differ in one field and agree in the other: with either side as the baseline, neither would stay unbound.
+  const edited = local(setValue('3'));
+  const report = reconcileSnapshots(profile, edited, change());
+  assert.deepEqual(report.items[0].fields, [
+    { fieldId: criteria, state: 'unbound', authority: 'external' },
+    { fieldId: 'state', state: 'unbound', authority: 'external' },
+  ]);
+  assert.equal(report.revisions.base, undefined);
+  const unread = change(setCoverage('unknown'));
+  for (const sides of [[edited, unread], [local(setCoverage('unknown')), change()]] as const) {
+    const partial = reconcileSnapshots(profile, ...sides);
+    assert.equal(stateOf(partial), 'unknown');
+    assert.equal(stateOf(partial, 'state'), 'unbound');
+  }
+});
+
+test('the CLI compares a first binding without a baseline, and plans nothing from it', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'st-first-binding-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const { profile, local, change } = story();
+  const write = (name: string, data: unknown) => writeFileSync(join(directory, name), JSON.stringify(data));
+  write('profile.json', profile);
+  write('local.json', local(setValue('3')));
+  const run = (...extra: string[]) => spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), resolve('src/cli.ts'),
+    'lifecycle-reconcile', 'local.json', 'external.json', '--profile', 'profile.json', '--first-binding', ...extra],
+  { cwd: directory, encoding: 'utf8' });
+  for (const [external, expected] of [[change(), 'unbound'], [change(setCoverage('unknown')), 'unknown']] as const) {
+    write('external.json', external);
+    const compared = run();
+    assert.equal(compared.status, 0, compared.stderr);
+    const report = JSON.parse(compared.stdout);
+    assert.deepEqual(report.items[0].fields.map((field: Json) => [field.fieldId, field.state]),
+      [[criteria, expected], ['state', 'unbound']]);
+    assert.ok(!('base' in report.revisions), compared.stdout);
+    const refused = run('--plan-for', 'lab-operator');
+    assert.equal(refused.status, 1, refused.stderr);
+    assert.equal(refused.stdout, '');
+    assert.match(refused.stderr, /lifecycle-reconcile --help/);
+  }
+});
+
 test('missing access is its own state, ahead of unknown, on every side', () => {
   const base = value('5');
   const forbidden: FieldObservation = { state: 'forbidden' };
@@ -284,7 +327,8 @@ test('second edits, equal edits, moved keys and missing IDs keep their own state
   assert.equal(stateOf(reconcileSnapshots(profile, local(), gone, common)), 'unknown');
 
   const shuffle = (snapshot: ReturnType<typeof change>) => ({ ...snapshot,
-    items: [...snapshot.items].reverse().map(item => ({ ...item, fields: [...item.fields].reverse() })) });
+    items: [...snapshot.items].reverse().map(item =>
+      ({ ...item, fields: [...item.fields].reverse(), dependencies: [...item.dependencies].reverse() })) });
   const full = { ...parseSourceProfile(fixtureText('jira-profile.json')), mode: 'hybrid' as const };
   const capture: Json = JSON.parse(fixtureText('jira-cloud-base.json'));
   const everyLocal = parse({ ...capture, mode: 'hybrid' });
@@ -294,6 +338,18 @@ test('second edits, equal edits, moved keys and missing IDs keep their own state
   const expected = await planFieldUpdates(full, everyLocal, parse(lost), parse(capture), context);
   assert.ok(expected.blockers.some(blocker => blocker.reason === 'forbidden'), 'no forbidden blocker');
   assert.deepEqual(await planFieldUpdates(reversed, shuffle(everyLocal), shuffle(parse(lost)), shuffle(parse(capture)), context), expected);
+
+  // An update that waits for those of two predecessors: the order in which a capture lists them must not reach the plan.
+  const readable: Json = structuredClone(capture);
+  const byId = (copy: Json, id: string) => copy.items.find((item: Json) => item.id === id);
+  Object.assign(byId(readable, '10093'), { coverage: 'observed', fields: structuredClone(byId(readable, '10043').fields) });
+  const edits: Json = structuredClone(readable);
+  edits.mode = 'hybrid';
+  for (const id of ['10042', '10043', '10093']) fieldOf(byId(edits, id)).evidence.original = '3';
+  const criteriaOnly = { ...full, fields: full.fields.filter(field => field.fieldId === criteria) };
+  const ordered = await planFieldUpdates(criteriaOnly, parse(edits), parse(readable), parse(readable), context);
+  assert.equal(ordered.operations.find(operation => operation.target.itemId === '10042')?.dependencies.length, 2);
+  assert.deepEqual(await planFieldUpdates(criteriaOnly, shuffle(parse(edits)), shuffle(parse(readable)), shuffle(parse(readable)), context), ordered);
 });
 
 test('a 1.0 capture against a 1.1 one reports nothing new as changed', () => {
