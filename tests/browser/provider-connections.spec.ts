@@ -2757,8 +2757,11 @@ test('two types with one name have a control each that says which', async ({ pag
 });
 
 test('a list without the levels of the process says why no type is read', async ({ page, workspace: { url } }) => {
-  const { picker } = await picking(page, url, 'azure-devops', { ...tree, refused: true });
-  await expect(picker.getByText('The provider refused this request. Check the permissions of the token for this project.')).toBeVisible();
+  await picking(page, url, 'azure-devops', { ...tree, refused: true, unreadLevels: true });
+  const connection = page.locator('.provider-connection');
+  await expect(connection.getByRole('status').filter({ hasText: 'The provider refused this request.' }))
+    .toHaveText('The provider refused this request. Check the permissions of the token for this project.');
+  await expect(connection.getByText('The backlog levels of the process were not read.')).toHaveCount(0);
   await noOverflow(page);
   expect((await new AxeBuilder({ page }).include('.provider-connection').analyze()).violations).toEqual([]);
 });

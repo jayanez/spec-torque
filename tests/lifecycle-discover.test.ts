@@ -146,7 +146,7 @@ test('Azure items double a single quote in the area literal and describe each it
   // Without the levels of the process no type has a kind here, and a person can map it.
   assert.deepEqual(found, { status: 200, value: { connectionId, limited: false, options: [
     { id: '4', name: 'Booking', detail: '#4 · User Story · New', type: { name: 'User Story' }, disabled: true },
-    { id: '5', name: '5', detail: '#5' }], unread: [{ type: 'User Story', count: 1 }] } });
+    { id: '5', name: '5', detail: '#5' }], unread: [{ type: 'User Story', count: 1 }], unreadLevels: true } });
 });
 
 test('Azure items left out of the batch mark the list incomplete', async t => {
@@ -154,7 +154,7 @@ test('Azure items left out of the batch mark the list incomplete', async t => {
     [batchUrl]: { value: [{ id: 4, fields: { 'System.Title': 'Booking' } }] } });
   const connectionId = await connect(credentials.azure);
   assert.deepEqual(await run('discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' }),
-    { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }], unread: [] } });
+    { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }], unread: [], unreadLevels: true } });
 });
 
 test('Azure areas flatten to backslash paths in tree order', async t => {
