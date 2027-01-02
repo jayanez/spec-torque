@@ -94,7 +94,7 @@ alcanzar un límite de paginación. Si a un token classic le falta `repo`, el re
 lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
 una pull request solo se leen el título y los campos del proyecto. Una pull request o
 una tarjeta archivada no formarán parte de una feature al evaluar una captura, algo que
-todavía no hace ningún comando ni pantalla; un borrador sí puede. Los bloqueos de una
+hace `lifecycle-assess` y todavía ninguna pantalla; un borrador sí puede. Los bloqueos de una
 issue se leen como sus dependencias; si no se leyeron todos, queda como parcial. También
 se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. Estas
 relaciones pueden meter en una captura nombres de repositorios ajenos al Project, privados

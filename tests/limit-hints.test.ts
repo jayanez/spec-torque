@@ -21,7 +21,7 @@ test('every limit is explained in both languages, with its figures filled in', (
 test('a Workbench message that names a limit has an explanation', () => {
   // Texts of the CLI, of a control, or explained where the capture shows them.
   const elsewhere = new Set(['lifecycle.connection.pagination', 'lifecycle.connection.sizeLimited', 'lifecycle.connection.sizeLimitedSelection', 'lifecycle.capture-too-large',
-    'lifecycle.connection.memory', 'ui.builder.failuresPlaceholder', 'ui.builder.timeoutHint', 'lifecycle.notRead.reason.limit']);
+    'lifecycle.connection.memory', 'lifecycle.assess.profileUnreadable', 'lifecycle.assess.planUnreadable', 'lifecycle.assess.limitDocuments', 'lifecycle.assess.limitPlan', 'lifecycle.assess.limitSize', 'lifecycle.assess.limitItemSize', 'ui.builder.failuresPlaceholder', 'ui.builder.timeoutHint', 'lifecycle.notRead.reason.limit']);
   const named = leaves(en).filter(([key, text]) => /^(ui|lifecycle)\./.test(key) && !/^(ui\.limit\.(title|why)|lifecycle\.reading)\./.test(key) &&
     /\blimit|at most|up to|smaller than|exceed|too (many|large)|not everything/i.test(text)).map(([key]) => key.replace(/_(one|other)$/, ''));
   assert.ok(named.length > 15);

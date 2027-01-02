@@ -137,6 +137,24 @@ A 1.0 capture records no state category, type or links, so its items are reporte
 
 With `--base-snapshot`, the comparison also reports changes of parent and of links between two 1.1 captures (of links only where both captures read all of them, which Jira captures never do), and potential impact follows parents, child links and blocking links besides dependencies. A blocking link that is added or removed reaches the item that it blocks.
 
+### Assess a capture
+
+`lifecycle-assess` scores the items of a capture as it scores local specifications. It reads local files only: no credential and no network access is used.
+
+```sh
+spectorque lifecycle-assess capture.json
+spectorque lifecycle-assess capture.json --feature 10093 --plan-file specs/001/plan.md
+spectorque lifecycle-assess capture.json --feature BOOK-1 --plan-item BOOK-9 --output private-report.md
+```
+
+- Without `--profile`, the description of every item and the acceptance criteria that the capture holds are read, and the [default features](rubric.md#the-default-features-of-a-capture) are assessed. A profile gives the fields to read and, if it has `features`, the features to assess with their plans. A chosen feature without `items` is the default one. One with `items` keeps its certain gaps: what the capture names under or above its items and does not hold (also through a pull request, an archived card or an item outside the scope), and a chosen item that was not read. Unread items without a known place do not block its total: a note says how many and which (up to 12 of each kind in the terminal) and that the profile chose the items. An unknown parent is asked only of a feature without `items`. Items that were read and are in no feature of the profile are named (the first 12 in the terminal, all of them in the report and the data). A profile feature that cannot be assessed does not stop `--feature` of another one, and is said. A plan file that a profile names is not opened, so it counts as not read: pass it with `--plan-file`.
+- There is one result per feature and no total of the capture. `--feature` takes the ID of the item that names the feature, or else its key; a key that names several items is refused with their IDs. It keeps all that leaves the default one incomplete, unread items without a known place included.
+- `--plan-item` (an item, by ID or key) and `--plan-file` (a Markdown file) choose the plan of one feature: they need `--feature`, and only one of them is taken.
+- Items are named by their key and title; the ID is written when an item has neither, or when you need it for `--feature`.
+- A feature without a total names what is missing or was not read. An unread item is not taken to be absent. A capture with nothing to assess says why: what was not read, that a 1.0 or partial capture does not record it, and its pull requests, archived cards and cards without content.
+- `--json` prints the results as data, in English. `--output <file>` writes the private Markdown report, or the data with `--json`, and is the only write; it does not replace an existing file, and only your user can read the new one (mode 600, where the system has file modes). Both hold the text of private items, and so does what the command prints: store it where only the right people can read it.
+- `--language es` presents text in Spanish.
+
 ### Review wording in selected fields
 
 Add `--review-fields` with an exact `--item` and a `--profile`. The review applies the engine's line-local diagnostics to mapped requirement and acceptance criteria prose. It reports vague wording, pronoun subjects, missing identifiers and compound obligations. It keeps generated metadata outside the reviewed text and does not calculate an external EPIC score.

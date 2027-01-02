@@ -353,7 +353,7 @@ test('lifecycle-read --profile maps a type and writes nothing', t => {
     assert.doesNotMatch(other.stderr, /scope|ámbito/);
   }
   const elsewhere = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'analyze', '--profile', path], { encoding: 'utf8', timeout: 30_000 });
-  assert.match(elsewhere.stderr, /--profile requires lifecycle-read, lifecycle-snapshot, lifecycle-reconcile or lifecycle-rebind/);
+  assert.match(elsewhere.stderr, /--profile requires lifecycle-read, lifecycle-assess, lifecycle-snapshot, lifecycle-reconcile or lifecycle-rebind/);
   const missing = run([...azure, '--profile', join(folder, 'none.json')]);
   assert.deepEqual([missing.status, missing.stdout], [1, '']);
   assert.deepEqual(readdirSync(folder), ['profile.json']);

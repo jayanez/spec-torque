@@ -2,7 +2,7 @@ import { analyze, definitionsIn, dimensionScore, ENGINE_VERSION, notEvaluatedIn,
 import { byCodePoint, contentHash } from './artifacts.js';
 import { PRACTICES } from './catalog.js';
 import { ConfirmationError, createConfirmation, type Confirmation, type ConfirmationInput } from './confirmation.js';
-import { render } from './i18n.js';
+import { render, t, type MessageKey, type Params } from './i18n.js';
 import { LimitError } from './limits.js';
 import { definedId } from './line-start.js';
 import { ineligibleCard, projectFieldsUnread, redactedCard, undisclosedCard, unprovenFormat, unreadOf, parentOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
@@ -13,6 +13,13 @@ import {
 } from './lifecycle-projection.js';
 import type { Artifact, Assessment, PracticeResult, Role } from './types.js';
 
+/** A feature that the analyzer cannot take. The message is English, and a surface can localize it and name the feature. */
+export class FeatureLimitError extends LimitError {
+  constructor(readonly feature: string, readonly messageKey: MessageKey, readonly params: Params) {
+    super('analysis', t('en', messageKey, { ...params, feature }));
+  }
+}
+
 /** A feature to assess: its members are `id` and `items`. */
 export interface FeatureChoice {
   id: string;
@@ -20,6 +27,8 @@ export interface FeatureChoice {
   /** Items that were not read and may belong to the feature, as nobody knows their place (`defaultFeatures`). A person who
    *  chooses the items leaves it out. */
   unplaced?: readonly string[];
+  /** The same items for a feature whose items a person chose: they are said and change nothing. */
+  possible?: readonly string[];
   /** A repository plan is read by the host; one without content was not read. */
   plan?: { from: 'item'; itemId: string } | { from: 'repository'; path: string; content?: string };
   /** Nobody chose the items and the parent of `id` is not known, so text above it may be missing (`defaultFeatures`). */
@@ -31,7 +40,7 @@ export interface UnreadText {
   reason: 'partial' | 'unknown' | 'unsupported' | 'forbidden' | 'not-mapped' | 'not-recorded'
     | 'type-not-mapped' | 'outside-scope' | 'not-received' | 'limit' | 'parent-unknown';
   itemIds: string[]; fieldId?: string; path?: string; count?: number; type?: { name: string; id?: string };
-  /** The items come from `unplaced`: they may be no part of the feature. */
+  /** The items come from `unplaced` or `possible`: they may be no part of the feature. Without roles, from `possible`. */
   unplaced?: true;
   /** The members that name the item as their parent. */
   parentOf?: string[];
@@ -332,18 +341,25 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
   const placed = [...memberIds, ...chosen === undefined ? [] : [chosen]].some(id => mayBelong.has(id));
   unread.push(...index.unplaced(!placed && mayBelong.size === unplaced.length ? unplaced
     : [...mayBelong].filter(id => !memberIds.has(id) && id !== chosen)));
+  const possible = feature.possible ?? NOBODY;
+  const maybe = index.setOf(possible);
+  const inside = [...memberIds, ...chosen === undefined ? [] : [chosen]].some(id => maybe.has(id));
+  unread.push(...index.unplaced(!inside && maybe.size === possible.length ? possible
+    : [...maybe].filter(id => !memberIds.has(id) && id !== chosen)).map(entry => ({ ...entry, roles: [] })));
+  /** The unread items that are said by themselves, so the lists of what is only listed leave them out. */
+  const apart = possible.length ? maybe : mayBelong;
   const elsewhere = (id: string) => memberIds.has(id) || mayBelong.has(id);
 
   // What the capture left out. A named member is above; a named item that is not a member was left out by the person.
   // Whether an item outside the feature may hold specification text that was not read, so that it may define any ID.
   let outsideUnread = snapshot.items.some(item => !elsewhere(item.id) && item.id !== chosen && !excluded.has(item.id) &&
     (cards.has(item.id) || roleOfKind[item.kind] === 'spec' && unreadFields(projected.get(item.id)!, 'spec').length > 0));
-  for (const id of [...cards.keys()].sort(byCodePoint)) if (!elsewhere(id) && id !== chosen) unread.push(neverSeen(id, []));
+  for (const id of [...cards.keys()].sort(byCodePoint)) if (!elsewhere(id) && !maybe.has(id) && id !== chosen) unread.push(neverSeen(id, []));
   for (const entry of left) {
     const type = entry.type && { type: entry.type };
     const own = new Set(entry.itemIds.filter(id => memberIds.has(id) || id === chosen));
     if (entry.itemIds.some(id => !own.has(id) && !mayBelong.has(id))) {
-      unread.push(listed({ reason: entry.reason, ...type }, entry.itemIds, own, mayBelong));
+      if (entry.itemIds.some(id => !own.has(id) && !apart.has(id))) unread.push(listed({ reason: entry.reason, ...type }, entry.itemIds, own, apart));
       // An item of another scope or of a type that is not read is no specification of this capture.
       outsideUnread ||= entry.reason !== 'outside-scope' && entry.reason !== 'type-not-mapped';
     }
@@ -359,13 +375,13 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
 
   const own = new Set([...members, ...chosen === undefined ? [] : [chosen]].map(id => `${itemPath(snapshot.source, id)}.md`));
   const outside = specDefinitions.filter(definition => !own.has(definition.path));
-  const refuse = (reason: string) => { throw new LimitError('analysis', `Feature ${feature.id}: ${reason}`); };
+  const refuse = (messageKey: MessageKey, params: Params) => { throw new FeatureLimitError(feature.id, messageKey, params); };
   // The limit is the analyzer's own, for local files too, so a plan counts like any other document.
   if (parts.length > 500) refuse(parts.length === 501 && parts.some(part => part.role === 'plan')
-    ? 'the plan does not fit: with it there are 501 documents; the analysis limit is 500. Choose fewer items.'
-    : `${parts.length} documents; the analysis limit is 500.`);
+    ? 'lifecycle.assess.limitPlan' : 'lifecycle.assess.limitDocuments', { count: parts.length });
   for (const { document, artifact } of parts) if (artifact.content.length > 1_000_000)
-    refuse(`${document ? `item ${document.itemId}` : artifact.path} has a document of ${artifact.content.length} characters; the analysis limit is 1000000.`);
+    refuse(document ? 'lifecycle.assess.limitItemSize' : 'lifecycle.assess.limitSize',
+      { name: document ? document.itemId : artifact.path, characters: artifact.content.length });
 
   return async () => {
     const run = (of: readonly Part[]) =>
