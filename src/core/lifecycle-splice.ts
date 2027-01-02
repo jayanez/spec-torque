@@ -122,15 +122,15 @@ function placeInAdf(original: string, line: string, at: TextPosition): Place | R
   const pieces: { child: AdfNode; index: number }[] = [];
   let lineInBlock = 1;
   for (const [index, child] of (node.content ?? []).entries()) {
-    if (child.type === 'hardBreak') lineInBlock++;
-    else if (lineInBlock === at.lineInBlock && child.type !== 'placeholder' &&
-      !(child.type === 'text' && !(child.text as string).trim())) pieces.push({ child, index });
+    if (child?.type === 'hardBreak') lineInBlock++;
+    else if (lineInBlock === at.lineInBlock && child?.type !== 'placeholder' &&
+      !(typeof child?.text === 'string' && child.type === 'text' && !child.text.trim())) pieces.push({ child, index });
   }
   const [only] = pieces;
   // A card, an image and the title of an expand are no text node.
-  if (pieces.length !== 1 || only.child.type !== 'text' ||
+  if (pieces.length !== 1 || only.child?.type !== 'text' || typeof only.child.text !== 'string' ||
       only.child.marks?.some(mark => !adfPlainMarks.has(String(mark.type)))) return refuse('markup');
-  const text = only.child.text as string;
+  const { text } = only.child;
   const lead = leadOf(line, collapsed(text));
   if (lead === undefined) return refuse('escaped');
   const span = jsonSpan(original, `${at.pointer}/content/${only.index}/text`);

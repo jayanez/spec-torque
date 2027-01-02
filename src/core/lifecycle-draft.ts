@@ -148,7 +148,8 @@ export async function checkLifecycleDraft(snapshot: SourceSnapshotV1, profile: S
 /**
  * The projected result: the features assessed on a copy of the capture with the drafts in place. It is the one that the
  * edited text gives, and it is not the score of the item. A draft that is out of date or cannot be placed refuses the
- * call. One for a field that is only read, or whose format is not proven, counts here: nothing is written.
+ * call. One for a field that is only read, whose format is not proven, or that is an excerpt counts here: nothing is
+ * written.
  */
 export async function assessLifecycleDrafts(snapshot: SourceSnapshotV1, profile: SourceProfileV1, features: readonly FeatureChoice[],
   drafts: readonly LifecycleDraftV1[]): Promise<LifecycleAssessment[]> {

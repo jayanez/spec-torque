@@ -136,6 +136,9 @@ test('ADF: what cannot go back exactly is only for copying', () => {
     [doc(para({ type: 'mention', attrs: { id: '1', text: '@Ann' } })), '@Ann', 'markup'],
     [doc(para({ ...text('https://x.test/'), marks: [{ type: 'link', attrs: { href: 'https://x.test/' } }] })), 'https://x.test/', 'markup'],
     [doc({ type: 'expand', attrs: { title: 'one' }, content: [para(text('two'))] }), 'one', 'markup'],
+    // A document that the provider should not send: a child that is no node, and a text node without text.
+    [doc({ type: 'expand', attrs: { title: 'one' }, content: [null] }), 'one', 'markup'],
+    [doc({ type: 'expand', attrs: { title: 'one' }, content: [{ type: 'text' }] }), 'one', 'markup'],
     [doc({ type: 'rule' }), '---', 'markup'],
     [doc(row), '| one |', 'table-row'],
     [doc({ type: 'codeBlock', content: [text('one')] }), 'one', 'code'],
