@@ -257,15 +257,14 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
 }
 
 /**
- * Why the features of a capture fail the thresholds of a check, one line each: the feature, and what it lacks. A feature
- * that cannot be assessed has no total, and neither has a capture without features. No line means that every one passes.
+ * Why the assessed features of a capture fail the thresholds of a check, one line each: the feature, and what it lacks. A
+ * capture without features has no total. No line means that every one passes.
  */
-export function gateLines(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], { broken }: LeftOut,
+export function gateLines(results: readonly LifecycleAssessment[],
   thresholds: Thresholds, language: Language): string[] {
   const { min, requireComplete } = thresholds;
   const totalRequired = min !== undefined || Boolean(requireComplete);
   const flags = (gates: readonly FailedGate[]) => gates.map(gate => gate === 'min' ? `--min ${min}` : `--${gate}`).join(', ');
-  const items = new Map(snapshot.items.map(item => [item.id, item]));
   const lines: string[] = [];
   for (const result of results) {
     const { summary, decisions } = result.assessment;
@@ -286,15 +285,14 @@ export function gateLines(snapshot: SourceSnapshotV1, results: readonly Lifecycl
         list: decisions.map(line => position(line.path, line.line)).join(', ') }));
     }
   }
-  if (totalRequired) {
-    const gates = flags(failedGates(null, 0, thresholds));
-    for (const id of broken) {
-      const item = items.get(id);
-      lines.push(t(language, 'lifecycle.gate.broken', { feature: item ? itemLabel(displayOf(item)) : snapshotJson(id), gates }));
-    }
-    if (!results.length && !broken.length) lines.push(t(language, 'lifecycle.gate.noFeatures', { gates }));
-  }
+  if (totalRequired && !results.length) lines.push(t(language, 'lifecycle.gate.noFeatures', { gates: flags(failedGates(null, 0, thresholds)) }));
   return lines;
+}
+
+/** That a capture does not say what it left out: one of 1.0, or a partial one that names nothing. */
+export function unsaidLines(snapshot: SourceSnapshotV1, language: Language): string[] {
+  if (snapshot.schemaVersion === '1.0') return [t(language, 'lifecycle.assess.notRecorded')];
+  return snapshot.coverage !== 'complete' && !snapshot.unread?.length ? [t(language, 'lifecycle.assess.partialCapture')] : [];
 }
 
 /**
@@ -316,8 +314,7 @@ export function captureNotes(snapshot: SourceSnapshotV1, results: readonly Lifec
   if (results.length) return lines;
   const { provider } = snapshot.source;
   lines.push(...(snapshot.unread ?? []).map(entry => unreadText(entry, language)));
-  if (snapshot.schemaVersion === '1.0') lines.push(t(language, 'lifecycle.assess.notRecorded'));
-  else if (snapshot.coverage !== 'complete' && !snapshot.unread?.length) lines.push(t(language, 'lifecycle.assess.partialCapture'));
+  lines.push(...unsaidLines(snapshot, language));
   for (const item of snapshot.items) {
     const reason = ineligibleCard(provider, item);
     if (reason) lines.push(t(language, ineligibleKeys[reason], { item: named(item.id) }));

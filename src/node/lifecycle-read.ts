@@ -24,14 +24,8 @@ export function credentials(request: Pick<LifecycleReadRequest, 'provider'>, env
   return request.provider === 'azure-devops' ? azureCredentials(env) : jiraCredentials(env);
 }
 
-/** Explicit, bounded provider observation. No network activity is initiated by offline inspection. */
-export async function readLifecycleProvider(request: LifecycleReadRequest,
-  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch, onLimit?: (limit: CaptureLimit) => void) {
-  return captureProvider(request, env, fetcher, undefined, onLimit);
-}
-
-async function captureProvider(request: LifecycleReadRequest, env: NodeJS.ProcessEnv,
-  fetcher: typeof fetch, expectedAzureActor?: string, onLimit?: (limit: CaptureLimit) => void, azureProcess?: AzureProcess) {
+/** What a read refuses before it makes any request. */
+export function checkReadRequest(request: LifecycleReadRequest) {
   if (!webLabel.safeParse(request.tenant).success || !readableProject(request.project) ||
       !request.ids.length || request.ids.length > LIFECYCLE_ITEM_LIMIT || new Set(request.ids).size !== request.ids.length ||
       !request.ids.every(request.provider === 'azure-devops' ? azureItemId : jiraItemId)) {
@@ -40,6 +34,17 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
   if (request.provider === 'jira-cloud' && request.criteriaField !== undefined && !jiraCriteriaField.test(request.criteriaField)) {
     throw new Error('Select a Jira custom field ID.');
   }
+}
+
+/** Explicit, bounded provider observation. No network activity is initiated by offline inspection. */
+export async function readLifecycleProvider(request: LifecycleReadRequest,
+  env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch, onLimit?: (limit: CaptureLimit) => void) {
+  return captureProvider(request, env, fetcher, undefined, onLimit);
+}
+
+async function captureProvider(request: LifecycleReadRequest, env: NodeJS.ProcessEnv,
+  fetcher: typeof fetch, expectedAzureActor?: string, onLimit?: (limit: CaptureLimit) => void, azureProcess?: AzureProcess) {
+  checkReadRequest(request);
   const get = transport(credentials(request, env), paced(fetcher));
   const { projectId, items, leftOut } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor, azureProcess) : await readJira(request, get);
   const origin = request.provider === 'azure-devops' ? azureOrigin(request.tenant) : jiraOrigin(request.tenant);

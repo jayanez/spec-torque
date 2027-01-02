@@ -243,6 +243,7 @@
       "readAgain": "Leer de nuevo",
       "notRead": "Esta captura no leyó:",
       "scopedJira": "--scoped-token es para un token de API de Jira Cloud con ámbitos.",
+      "noCloudId": "El sitio de Jira {{tenant}} no dio su ID de nube. Revisa --tenant y vuelve a intentarlo.",
       "scopedNoWrite": "--scoped-token solo lee: lifecycle-reconcile --apply y --recover, y --account-id, no lo admiten."
     },
     "review-heading": "Revisión de redacción de los campos asociados",
@@ -692,7 +693,6 @@
       "below": "La feature {{feature}} no cumple {{gates}}: su puntuación es {{score}}/30.",
       "open_one": "La feature {{feature}} no cumple --fail-on-open: {{count}} decisión abierta ({{list}}).",
       "open_other": "La feature {{feature}} no cumple --fail-on-open: {{count}} decisiones abiertas ({{list}}).",
-      "broken": "La feature {{feature}} no cumple {{gates}}: no se puede evaluar, así que no tiene total. Indica sus elementos en el perfil.",
       "noFeatures": "La captura no tiene ninguna feature que se pueda evaluar, así que no hay total: no cumple {{gates}}."
     },
     "list": {

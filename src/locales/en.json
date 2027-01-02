@@ -243,6 +243,7 @@
       "readAgain": "Read again",
       "notRead": "Not read by this capture:",
       "scopedJira": "--scoped-token is for a Jira Cloud API token with scopes.",
+      "noCloudId": "The Jira site {{tenant}} did not give its cloud ID. Check --tenant and try again.",
       "scopedNoWrite": "--scoped-token only reads: lifecycle-reconcile --apply and --recover, and --account-id, do not take it."
     },
     "review-heading": "Wording review of mapped fields",
@@ -692,7 +693,6 @@
       "below": "Feature {{feature}} fails {{gates}}: its score is {{score}}/30.",
       "open_one": "Feature {{feature}} fails --fail-on-open: {{count}} open decision ({{list}}).",
       "open_other": "Feature {{feature}} fails --fail-on-open: {{count}} open decisions ({{list}}).",
-      "broken": "Feature {{feature}} fails {{gates}}: it cannot be assessed, so it has no total. List its items in the profile.",
       "noFeatures": "The capture has no feature that can be assessed, so there is no total: it fails {{gates}}."
     },
     "list": {

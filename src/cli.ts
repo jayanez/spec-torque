@@ -10,7 +10,7 @@ import { isLifecycleView } from './core/lifecycle-status.js';
 import { assessLifecycle, FeatureLimitError } from './core/lifecycle-assessment.js';
 import { assessmentChoices, LifecycleChoiceError } from './core/lifecycle-defaults.js';
 import { writePrivateFile } from './node/private-file.js';
-import { gateLines, lifecycleRecord, lifecycleReports, lifecycleSummary, featureLimitMessage } from './core/lifecycle-report.js';
+import { gateLines, unsaidLines, lifecycleRecord, lifecycleReports, lifecycleSummary, featureLimitMessage } from './core/lifecycle-report.js';
 import { failedGates, minimumScore, type Thresholds } from './core/gate.js';
 import { captureAgeText, notReadLines, type SourceSnapshotV1 } from './core/lifecycle.js';
 import { defaultProfile } from './core/lifecycle-defaults.js';
@@ -67,7 +67,7 @@ async function main() {
   if (values['scoped-token'] && !['lifecycle-read', 'lifecycle-list', 'lifecycle-reconcile'].includes(command ?? '')) throw new Error('--scoped-token requires lifecycle-read or lifecycle-list.');
   if (command !== 'lifecycle-read' && command !== 'lifecycle-list' && !(command === 'lifecycle-reconcile' && (values.apply || values.recover)) &&
       Object.keys(values).some(option => liveOptions.includes(option))) {
-    throw new Error('Lifecycle provider options require lifecycle-read.');
+    throw new Error('Lifecycle provider options require lifecycle-read, lifecycle-list or lifecycle-reconcile with --apply or --recover.');
   }
   if (values['account-id'] && command !== 'lifecycle-read') throw new Error('--account-id requires lifecycle-read.');
   if (command !== 'lifecycle-assess' && (values['plan-item'] !== undefined || values['plan-file'] !== undefined))
@@ -147,7 +147,7 @@ async function main() {
     const fetcher = cliFetcher();
     const printCapture = (snapshot: SourceSnapshotV1) => {
       const output = snapshotFile(snapshot);
-      requireNoCredential(output, process.env);
+      requireNoCredential(output, process.env, snapshot.source.provider);
       process.stdout.write(output);
       // On stderr, so the capture that scripts read on stdout keeps its shape.
       const missed = notReadLines(snapshot, language);
@@ -199,7 +199,7 @@ async function main() {
     const list = await listLifecycle({ provider, kind, tenant: values.tenant ?? '', project: values.project, area: values.area,
       scoped: values['scoped-token'] });
     const output = values.json ? snapshotJson(listRecord(list), 2) : listText(list, language);
-    requireNoCredential(output, process.env);
+    requireNoCredential(output, process.env, provider);
     console.log(output);
     return;
   }
@@ -210,10 +210,14 @@ async function main() {
     }
     const snapshot = await readSourceSnapshot(resolve(explicitSource));
     const profile = defaultProfile(snapshot);
+    const output = snapshotJson(profile, 2);
+    const notes = [t(language, 'lifecycle.setup.proposed'), ...unsaidLines(snapshot, language), ...notReadLines(snapshot, language),
+      ...snapshot.unread?.some(entry => entry.reason === 'type-not-mapped') ? [t(language, 'lifecycle.setup.mapType')] : []].join('\n');
+    // Both hold text of the capture.
+    requireNoCredential(output + notes, process.env, snapshot.source.provider);
     // Standard output is the profile alone, so that it can be redirected to a file.
-    console.log(snapshotJson(profile, 2));
-    console.error([t(language, 'lifecycle.setup.proposed'), ...notReadLines(snapshot, language),
-      ...snapshot.unread?.some(entry => entry.reason === 'type-not-mapped') ? [t(language, 'lifecycle.setup.mapType')] : []].join('\n'));
+    console.log(output);
+    console.error(notes);
     return;
   }
   if (command === 'lifecycle-assess') {
@@ -246,7 +250,7 @@ async function main() {
       : values.output !== undefined && results.length ? lifecycleReports(snapshot, results, language, choices)
         : lifecycleSummary(snapshot, results, language, choices);
     const gate = () => {
-      const failed = gateLines(snapshot, results, choices, thresholds, language);
+      const failed = gateLines(results, thresholds, language);
       if (!failed.length) return;
       console.error(failed.join('\n'));
       process.exitCode = 2;

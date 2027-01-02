@@ -373,7 +373,8 @@ export async function azureItems(get: ProviderRequest, tenant: string, project: 
     }];
   });
   // An item the provider leaves out of the batch is not listed, and the list says it is incomplete.
-  const refused = process?.status === 'HTTP 401' || process?.status === 'HTTP 403';
+  // A sign-in page, which a CLI command reports with its own status, refuses as a 401 does.
+  const refused = /^HTTP (?:401|403|203|3\d\d)$/.test(process?.status ?? '');
   const listed: Discovery = { options, limited: !counted || choosable > listLimit || rows.length < asked.length,
     ...(refused ? { refused } : process && !levels ? { unreadLevels: true } : {}) };
   return counted ? { ...listed, unread: [...unread].map(([type, count]) => ({ type, count })) } : { ...listed, uncounted: true };

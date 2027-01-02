@@ -3,10 +3,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { itemKind } from '../core/lifecycle-kinds.js';
 import { typesFor } from '../core/lifecycle-profile.js';
-import { DEPENDENCIES_FIELD, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
+import { LifecycleChoiceError } from '../core/lifecycle-defaults.js';
+import { DEPENDENCIES_FIELD, snapshotJson, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import {
   LifecycleWaitError,
-  DESCRIPTION, field, fieldsObject, itemCoverage, itemType, label, linkList, list, listLimit, numericId, projectGuid, unknownLinks,
+  DESCRIPTION, field, fieldsObject, itemCoverage, itemType, label, linkList, list, listLimit, numericId, projectGuid, webLabel, unknownLinks,
   type Account, type CommonRead, type Discovery, type LeftOut, type LifecycleLink, type ProviderFieldUpdate, type ProviderRequest,
   type ProviderUpdates, type UpdateSession,
 } from '../core/lifecycle-provider.js';
@@ -191,14 +192,16 @@ export async function jiraAccess(tenant: string, scoped: boolean, authorization:
 
 /** Where the token goes: the site, or for a token with scopes the Atlassian gateway of that site. Sends no credential. */
 export async function jiraApiBase(tenant: string, scoped: boolean, fetcher: typeof fetch) {
+  // The tenant is part of the host that is asked.
+  if (!webLabel.safeParse(tenant).success) throw new Error('Invalid Lifecycle tenant, project or item IDs.');
   const site = jiraOrigin(tenant);
   if (!scoped) return site;
   const info = await send(fetcher, site + '/_edge/tenant_info', { headers: { Accept: 'application/json' } });
-  if (!info.ok) {
-    await info.body?.cancel();
-    throw new Error('Could not resolve the Jira site.');
-  }
-  const { cloudId } = z.object({ cloudId: projectGuid }).parse(await boundedJson(info, 10_000));
+  let answer: unknown;
+  if (info.ok) answer = await boundedJson(info, 10_000).catch(() => undefined);
+  else await info.body?.cancel();
+  const cloudId = z.object({ cloudId: projectGuid }).safeParse(answer).data?.cloudId;
+  if (!cloudId) throw new LifecycleChoiceError('lifecycle.connection.noCloudId', { tenant: snapshotJson(tenant) });
   return 'https://api.atlassian.com/ex/jira/' + cloudId.toLowerCase();
 }
 

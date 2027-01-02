@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test, { after, before } from 'node:test';
 import type { SourceSnapshotV1 } from '../src/core/lifecycle.js';
+import { jiraApiBase } from '../src/node/lifecycle-jira.js';
 
 // The installed commands against a fake provider: it answers by origin and path, and records every destination. Without
 // routes it is the offline case: every way out of the process fails and leaves a trace on standard error.
@@ -142,10 +143,19 @@ test('an unknown or invalid scope is an error and never asks for a wider one', a
 });
 
 test('an expired or missing credential is said, and nothing is listed', async () => {
+  // The status is the one that was answered: a sign-in page or a redirect is not reported as a 401.
   for (const status of [401, 203, 302]) {
     const done = await run(['lifecycle-list', 'azure-devops', 'areas', ...azureScope], { [azure + '/_apis/projects/Lab']: { status, body: '<sign-in>' } });
     assert.deepEqual([done.status, done.stdout], [1, '']);
-    assert.match(done.stderr, /did not accept the credential \(HTTP 401\)/);
+    assert.match(done.stderr, new RegExp(`did not accept the credential \\(HTTP ${status}\\)`));
+    const read = await run(['lifecycle-read', 'azure-devops', ...azureScope, '--area', 'Lab', '--ids', '5'],
+      { [azure + '/_apis/projects/Lab']: { status, body: { id: guid, name: 'Lab' } } });
+    assert.deepEqual([read.status, read.stdout], [1, '']);
+    assert.match(read.stderr, new RegExp(`did not accept the credential \\(HTTP ${status}\\)`));
+    // The process of the project refused in this way is a refused list of levels, as with a 401.
+    const types = await run(['lifecycle-list', 'azure-devops', 'types', ...azureScope, '--area', 'Lab', '--json'],
+      { ...azureRoutes, [azure + '/Lab/_apis/work/processconfiguration']: { status, body: '<sign-in>' } });
+    assert.equal(JSON.parse(types.stdout).refused, true, types.stderr);
   }
   const es = await run(['lifecycle-list', 'jira-cloud', 'fields', '--tenant', 'sandbox', '--language', 'es'], { [site + '/rest/api/3/field']: { status: 401 } });
   assert.match(es.stderr, /no aceptó la credencial \(HTTP 401\)/);
@@ -284,4 +294,103 @@ test('a missing or broken capture is an error', async () => {
     assert.deepEqual([done.status, done.stdout], [1, '']);
   }
   assert.equal((await run(['lifecycle-setup'])).status, 1);
+});
+
+/** The routes of a read of one work item of Azure, of a type that the read takes or not. */
+const azureRead = (type: string, title: string): Routes => ({
+  ...azureRoutes, [azure + '/' + guid + '/_apis/work/backlogconfiguration']: { body: { workItemTypeMappedStates: [] } },
+  [azure + '/' + guid + '/_apis/work/processconfiguration']: azureRoutes[azure + '/Lab/_apis/work/processconfiguration'],
+  [readBatch]: { body: { value: [{ id: 5, rev: 1, fields: { 'System.TeamProject': 'Lab', 'System.AreaPath': 'Lab', 'System.WorkItemType': type, 'System.Title': title, 'System.State': 'New' }, relations: [] }] } },
+});
+const readArgs = ['lifecycle-read', 'azure-devops', ...azureScope, '--area', 'Lab', '--ids', '5'];
+
+test('--feature gates only that feature, and without it a feature that cannot be assessed is an error', async () => {
+  const capture = await save('broken.json', lab());
+  const plan = await save('broken-plan.md', '# Plan\n\n## Approach\n\nStore each booking in one table (FR-001).');
+  const setup = await run(['lifecycle-setup', capture]);
+  const profile = await save('broken-profile.json', { ...JSON.parse(setup.stdout), features: [{ id: '901', items: ['903'] }, { id: '903' }] });
+  for (const language of ['en', 'es']) {
+    const one = await run(['lifecycle-assess', capture, '--profile', profile, '--feature', '901', '--plan-file', plan, '--min', '0', '--require-complete', '--language', language]);
+    assert.equal(one.status, 0, one.stderr);
+    assert.equal(one.stderr, '');
+    const all = await run(['lifecycle-assess', capture, '--profile', profile, '--require-complete', '--language', language]);
+    assert.deepEqual([all.status, all.stdout], [1, '']);
+    assert.match(all.stderr, /"LAB-3"/);
+  }
+});
+
+test('a token with scopes asks nothing for a request that the read refuses', async () => {
+  for (const [args] of [
+    [['--tenant', 'evil.example/x#', '--project', 'LAB', '--ids', '1']],
+    [['--tenant', 'sandbox', '--project', 'LAB', '--ids', 'zzz']],
+    [['--tenant', 'sandbox', '--project', '..', '--ids', '1']],
+  ]) {
+    const done = await run(['lifecycle-read', 'jira-cloud', ...args, '--scoped-token'], scopedRoutes);
+    assert.deepEqual([done.status, done.stdout, done.calls], [1, '', []], args.join(' '));
+    assert.match(done.stderr, /Invalid Lifecycle tenant, project or item IDs/);
+  }
+  // The address of the site is built only from a site name, whoever asks.
+  const asked: unknown[] = [];
+  const fetcher: typeof fetch = async url => { asked.push(url); return Response.json({ cloudId: guid }); };
+  await assert.rejects(jiraApiBase('evil.example/x#', true, fetcher), /Invalid Lifecycle tenant/);
+  await assert.rejects(jiraApiBase('evil.example/x#', false, fetcher), /Invalid Lifecycle tenant/);
+  assert.deepEqual(asked, []);
+});
+
+test('a site that does not give its cloud ID is one localized error', async () => {
+  for (const answer of [{ status: 404 }, { body: {} }, { body: { cloudId: '../../evil' } }, { body: 'text' }]) {
+    for (const [language, said] of [['en', /The Jira site "sandbox" did not give its cloud ID/], ['es', /El sitio de Jira "sandbox" no dio su ID de nube/]] as const) {
+      for (const args of [['lifecycle-read', 'jira-cloud', ...jiraScope, '--ids', '1'], ['lifecycle-list', 'jira-cloud', 'items', ...jiraScope]]) {
+        const done = await run([...args, '--scoped-token', '--language', language], { [site + '/_edge/tenant_info']: answer });
+        assert.deepEqual([done.status, done.stdout, done.calls.length], [1, '', 1]);
+        assert.match(done.stderr, said);
+        assert.equal(done.stderr.trim().split('\n').filter(line => !/criteri/.test(line)).length, 1, done.stderr);
+      }
+    }
+  }
+});
+
+test('an unknown area names what was typed, and no text of the provider', async () => {
+  const name = 'Lab \u202e\u009b31m ' + secret;
+  const done = await run(['lifecycle-list', 'azure-devops', 'items', ...azureScope, '--area', 'Other'],
+    { ...azureRoutes, [azure + '/_apis/projects/Lab']: { body: { id: guid, name } } });
+  assert.equal(done.status, 1);
+  assert.match(done.stderr, /The area "Other" is not in the project "Lab"/);
+  assert.doesNotMatch(done.stderr, /[\u202e\u009b]/);
+});
+
+test('a read or a setup that holds the credential prints nothing', async () => {
+  const done = await run(readArgs, azureRead('User Story', 'Token ' + secret));
+  assert.deepEqual([done.status, done.stdout], [1, '']);
+  assert.match(done.stderr, /held your credential/);
+  const risk = await save('reflected.json', { ...lab(), coverage: 'partial', unread: [{ reason: 'type-not-mapped', type: { name: 'Risk ' + secret }, itemIds: ['902'], count: 1 }] });
+  const setup = await run(['lifecycle-setup', risk]);
+  assert.deepEqual([setup.status, setup.stdout], [1, '']);
+  assert.match(setup.stderr, /held your credential/);
+});
+
+test('only the credentials of the selected provider are looked for', async () => {
+  const others = { ...env, SPECTORQUE_GITHUB_TOKEN: 'Booking title', SPECTORQUE_JIRA_API_TOKEN: 'Booking title' };
+  const done = await run(readArgs, azureRead('User Story', 'Booking title'), others);
+  assert.equal(done.status, 0, done.stderr);
+  assert.match(done.stdout, /Booking title/);
+});
+
+test('setup names a field that was not read, and what an old or partial capture does not say', async () => {
+  const capture = lab();
+  capture.items[0].fields.push({ id: 'customfield_10001', coverage: 'unknown' } as never);
+  Object.assign(capture.items[0], { coverage: 'partial' });
+  const missed = await run(['lifecycle-setup', await save('unread-field.json', { ...capture, coverage: 'partial' })]);
+  assert.match(missed.stderr, /"customfield_10001"[^\n]*1/);
+  assert.match(missed.stderr, /This capture is partial and does not say what was left out/);
+  const path = resolve('fixtures/lifecycle/jira-cloud-en.json');
+  const setup = await run(['lifecycle-setup', path]);
+  assert.equal(setup.status, 0, setup.stderr);
+  assert.match(setup.stderr, /capture is 1\.0/);
+  assert.match((await run(['lifecycle-setup', path, '--language', 'es'])).stderr, /captura es 1\.0/);
+});
+
+test('a provider option on another command names the commands that take it', async () => {
+  const done = await run(['lifecycle-setup', 'capture.json', '--tenant', 'sandbox']);
+  assert.match(done.stderr, /require lifecycle-read, lifecycle-list or lifecycle-reconcile with --apply or --recover/);
 });
