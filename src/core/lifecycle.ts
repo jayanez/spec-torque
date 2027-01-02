@@ -216,13 +216,15 @@ const snapshotShape = {
 };
 
 function consistentSnapshot(value: {
-  coverage: string; items: LifecycleItemV1[]; unread?: { itemIds: string[] }[]; milestones?: { entries: { id: string }[] };
+  coverage: string; items: LifecycleItemV1[]; unread?: { itemIds: string[]; keys?: { key: string }[] }[]; milestones?: { entries: { id: string }[] };
 }) {
   const ids = new Set(value.items.map(entry => entry.id));
   const milestoneIds = value.milestones?.entries.map(entry => entry.id) ?? [];
   const unreadIds = value.unread?.flatMap(entry => entry.itemIds) ?? [];
+  const unreadKeys = value.unread?.flatMap(entry => entry.keys?.map(({ key }) => key) ?? []) ?? [];
   return ids.size === value.items.length && new Set(milestoneIds).size === milestoneIds.length &&
-    new Set(unreadIds).size === unreadIds.length && !unreadIds.some(id => ids.has(id)) &&
+    new Set(unreadIds).size === unreadIds.length && new Set(unreadKeys).size === unreadKeys.length &&
+    !unreadIds.some(id => ids.has(id)) &&
     (value.coverage !== 'complete' || (!value.unread?.length && value.items.every(entry =>
       entry.coverage === 'observed' && entry.dependencies.every(id => ids.has(id))))) &&
     (value.coverage !== 'unknown' || value.items.every(entry => entry.coverage === 'unknown'));

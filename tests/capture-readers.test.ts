@@ -1,6 +1,7 @@
 // What the capture view says of the repro steps of Azure bugs, of dropped Project fields and of the hierarchy (#471, #488).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { parseSourceSnapshot } from '../src/core/lifecycle.js';
 import { blankText, isBlank, itemReading, missingFields, summarize, treeOrder, type Field, type Item } from '../src/web/capture-model.js';
 
 const seen = (id: string): Field => ({ id, coverage: 'observed', evidence: { format: 'html', original: '<p>Text</p>', firstLine: 1, revision: { kind: 'provider', value: '1' } } });
@@ -45,4 +46,13 @@ test('what was not read is placed under its parent when the capture records it, 
     parents: [{ coverage: 'observed' as const, id: '1', itemIds: ['7', '8'] }, { coverage: 'absent' as const, itemIds: ['9'] }] }];
   assert.deepEqual(treeOrder(items, unread).map(row => row.notRead), [[{ type: { name: 'Risk' }, count: 2 }], []]);
   assert.deepEqual(treeOrder(items, [{ reason: 'type-not-mapped', type: { name: 'Risk' }, count: 3, itemIds: ['7'] }]).map(row => row.notRead), [[], []]);
+});
+
+test('two unread items never share a key, as the readers record them', () => {
+  const capture = (key: string) => JSON.stringify({ schemaVersion: '1.1', milestones: { coverage: 'unknown', entries: [] }, origin: 'synthetic', mode: 'external-only',
+    language: 'en', scope: '10000', source: { provider: 'jira-cloud', origin: 'https://lab.atlassian.net', projectId: '10000' }, capturedAt: '2026-12-31T10:00:00Z',
+    revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage: 'partial', items: [],
+    unread: [{ reason: 'type-not-mapped', itemIds: ['901'], keys: [{ id: '901', key: 'LAB-901' }] }, { reason: 'outside-scope', itemIds: ['902'], keys: [{ id: '902', key }] }] });
+  assert.doesNotThrow(() => parseSourceSnapshot(capture('LAB-902')));
+  assert.throws(() => parseSourceSnapshot(capture('LAB-901')));
 });
