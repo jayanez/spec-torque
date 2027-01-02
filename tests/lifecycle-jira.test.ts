@@ -10,6 +10,8 @@ import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/life
 import { jiraFields, jiraItems } from '../src/node/lifecycle-jira.js';
 import { itemReading, relationGaps, summarize } from '../src/web/capture-model.js';
 import { transport } from '../src/node/lifecycle-transport.js';
+import { lifecycleStatus } from '../src/core/lifecycle-status.js';
+import { planFieldUpdates } from '../src/core/lifecycle-sync-plan.js';
 import { lifecycleSessions } from '../src/node/lifecycle-session.js';
 
 const env = { SPECTORQUE_JIRA_EMAIL: 'operator@example.invalid', SPECTORQUE_JIRA_API_TOKEN: 'mock' };
@@ -53,18 +55,19 @@ test('a project without a criteria field is read, and nothing about criteria is 
     '/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description&failFast=true']);
 });
 
-// Links never make an item partial, so what the Workbench says of the links of an item does not explain that it is.
+// Links never make an item partial: what explains it is that its dependencies were not read, which the capture records.
 for (const [name, issuelinks, links] of [
   ['a link without either issue', [{ type: { name: 'Relates' } }], 'partial'],
   ['links that cannot be read', 'unreadable', 'unknown'],
 ] as const) {
-  test('a Jira issue with ' + name + ' is partial for a cause that nothing names', async () => {
+  test('a Jira issue with ' + name + ' is partial because its dependencies were not read, and the Workbench says so', async () => {
     const capture = await read(lab({ fields: { issuelinks } }).fetcher);
     const [item] = capture.items;
     assert.equal(item.coverage, 'partial');
-    assert.deepEqual(relationGaps(item), [{ relation: 'links', coverage: links }]);
-    assert.equal(itemReading(item), 'extra');
-    assert.equal(summarize(capture).extra, 1);
+    assert.deepEqual(relationGaps(item), [{ relation: 'dependencies', coverage: 'unknown' }, { relation: 'links', coverage: links }]);
+    // The cause is named, so the item is not counted among those whose cause nobody knows.
+    assert.equal(itemReading(item), 'relations');
+    assert.equal(summarize(capture).extra, 0);
   });
 }
 
@@ -303,4 +306,36 @@ test('the list of issues puts nothing but a project key in its query', async () 
   const run = pages({ keys: [] });
   await assert.rejects(jiraItems(run.get, site, 'LAB" OR project != "LAB'), /Select a Jira project key/);
   assert.equal(run.bodies.length, 0);
+});
+
+for (const [name, issuelinks] of [['a link that names no issue', [{ type: { name: 'Blocks' } }]], ['links that cannot be read', 'odd'], ['no links in the answer', undefined]] as const) {
+  test(`${name}: the dependencies are recorded as unknown, and a plan neither gains nor loses a block`, async () => {
+    const at = (text: string) => read(lab({ fields: { issuelinks, customfield_10042: doc(paragraph(text)) } }).fetcher, 'customfield_10042');
+    const [base, changed] = [await at('30 minutes'), await at('45 minutes')];
+    const mark = { id: 'dependencies', coverage: 'unknown' };
+    assert.deepEqual(base.items[0].fields.filter(field => field.id === 'dependencies'), [mark]);
+    assert.deepEqual([base.items[0].coverage, base.coverage, base.items[0].dependencies], ['partial', 'partial', []]);
+    const status = lifecycleStatus(base, 'status').items[0];
+    assert.equal(status.dependenciesRead, false);
+    const without = (capture: SourceSnapshotV1): SourceSnapshotV1 =>
+      ({ ...capture, items: capture.items.map(entry => ({ ...entry, fields: entry.fields.filter(field => field.id !== 'dependencies') })) });
+    const other = (capture: SourceSnapshotV1, dependencies: string[]): SourceSnapshotV1 =>
+      ({ ...capture, items: [...capture.items, { ...capture.items[0], id: '2', key: 'LAB-2', dependencies }] });
+    const profile = { schemaVersion: '1.1', mode: 'hybrid', source: base.source, scope: base.scope, bindings: [{ itemId: '1' }, { itemId: '2' }],
+      fields: [{ itemKind: 'requirement', fieldId: 'customfield_10042', role: 'criteria' }] } as SourceProfileV1;
+    const plan = async (change: (capture: SourceSnapshotV1) => SourceSnapshotV1) => {
+      const { operations, blockers } = await planFieldUpdates(profile, { ...change(changed), mode: 'hybrid' }, change(base), change(base), { accountId: 'a', workspace: '/lab' });
+      return { operations, blockers };
+    };
+    // The second issue follows the first, whose dependencies nobody knows: it stays blocked, and the first is as it was.
+    const marked = await plan(capture => other(capture, ['1']));
+    assert.deepEqual(marked, await plan(capture => without(other(capture, ['1']))));
+    assert.deepEqual(marked.operations.map(operation => operation.target.itemId), ['1']);
+    assert.deepEqual(marked.blockers, [{ itemId: '2', reason: 'unobserved-predecessor' }]);
+  });
+}
+
+test('an issue whose links were read has no mark of its dependencies', async () => {
+  const capture = await read(lab({ fields: { issuelinks: [{ type: { name: 'Blocks' }, inwardIssue: { id: '2' } }] } }).fetcher);
+  assert.deepEqual([capture.items[0].dependencies, capture.items[0].fields.some(field => field.id === 'dependencies')], [['2'], false]);
 });

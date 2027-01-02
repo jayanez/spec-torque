@@ -99,7 +99,7 @@
    "capturedAt": "2026-12-30T10:00:00.000Z",
    "revision": {
     "kind": "sha256",
-    "value": "b7996e61e915076d0cc4d2e5ffb25455d58eb3305b5a9769a76066e655f59367"
+    "value": "2e8b0975ad790297e9ef0f63e9a4675ddc9a1cdd299c834374d9f8de8dc07167"
    },
    "scope": "Lab\\Booking",
    "coverage": "partial",
@@ -329,6 +329,10 @@
        "coverage": "absent"
       },
       {
+       "id": "Microsoft.VSTS.TCM.ReproSteps",
+       "coverage": "not-applicable"
+      },
+      {
        "id": "Microsoft.VSTS.Common.AcceptanceCriteria",
        "coverage": "not-applicable"
       }
@@ -360,6 +364,14 @@
      "count": 1,
      "itemIds": [
       "4"
+     ],
+     "parents": [
+      {
+       "coverage": "absent",
+       "itemIds": [
+        "4"
+       ]
+      }
      ]
     },
     {
@@ -673,7 +685,7 @@
    "capturedAt": "2026-12-30T10:00:00.000Z",
    "revision": {
     "kind": "sha256",
-    "value": "26d02ced436acd9775cf9dfeaa1ec027058e8366acea240a3b61e6b3581d81a2"
+    "value": "60405d079c6e2f0de646ce85b092bb8fdcbc8cba9e8f1e8d4fed4613d5991e88"
    },
    "scope": "10",
    "coverage": "partial",
@@ -870,6 +882,20 @@
      "count": 1,
      "itemIds": [
       "4"
+     ],
+     "parents": [
+      {
+       "coverage": "absent",
+       "itemIds": [
+        "4"
+       ]
+      }
+     ],
+     "keys": [
+      {
+       "id": "4",
+       "key": "LAB-4"
+      }
      ]
     },
     {
@@ -877,6 +903,20 @@
      "count": 1,
      "itemIds": [
       "5"
+     ],
+     "parents": [
+      {
+       "coverage": "absent",
+       "itemIds": [
+        "5"
+       ]
+      }
+     ],
+     "keys": [
+      {
+       "id": "5",
+       "key": "LAB-5"
+      }
      ]
     },
     {

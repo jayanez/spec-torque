@@ -204,6 +204,10 @@ con los criterios cuyo formato Azure no demostró, porque la lectura volvió a l
 7.1 o la marca no es una que SpecTorque conozca: un plan los muestra bloqueados
 con `unproven-format`, en cualquier sentido. Edítalos en Azure Boards.
 
+Los pasos para reproducir de un bug solo se leen. Si el perfil los asigna, un
+plan los muestra como `read-only`, sin frenar ningún otro campo, y no se pueden
+retirar. Edítalos en Azure Boards.
+
 Azure valida el parche y condiciona la escritura a la revisión del work item.
 Jira comprueba que el campo sea editable y espera a que el operador haga el cambio
 manual. Después pulsa Enter para pedir la relectura independiente. El recibo solo

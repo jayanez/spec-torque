@@ -1,5 +1,6 @@
 import { LifecycleSnapshotError, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
+import { DESCRIPTION, REPRO_STEPS } from './lifecycle-provider.js';
 import { lifecycleMarkdown, type TextPosition } from './lifecycle-text.js';
 
 /** Where a projected line comes from: its item, field, revision and original position. */
@@ -95,15 +96,28 @@ export const sourcePath = ({ provider, origin, projectId }: SourceSnapshotV1['so
   `external/${segment(provider)}/${segment(origin)}/${segment(projectId)}`;
 export const itemPath = (source: SourceSnapshotV1['source'], itemId: string) => `${sourcePath(source)}/${itemSegment(itemId)}`;
 
+/**
+ * The mappings of a profile for one item. The repro steps of an Azure bug are its description too, so what maps the
+ * description maps them after it, each with its own evidence, unless the profile gives them another role. Only bugs have
+ * them: a capture that says nothing of them lacks them in a `Bug`, and in any other type nothing was left unread.
+ */
+export function mappingsOf(provider: SourceSnapshotV1['source']['provider'], profile: SourceProfileV1, item: LifecycleItemV1) {
+  const own = profile.fields.filter(mapping => mapping.itemKind === item.kind);
+  if (provider !== 'azure-devops') return own;
+  const expected = item.type?.name === 'Bug' || item.fields.some(field => field.id === REPRO_STEPS);
+  if (own.some(mapping => mapping.fieldId === REPRO_STEPS)) return expected || !item.type ? own : own.filter(mapping => mapping.fieldId !== REPRO_STEPS);
+  return expected ? own.flatMap(mapping => mapping.fieldId === DESCRIPTION ? [mapping, { ...mapping, fieldId: REPRO_STEPS }] : [mapping]) : own;
+}
+
 function projectItem(snapshot: SourceSnapshotV1, profile: SourceProfileV1, item: LifecycleItemV1,
   roles = TEXT_ROLES, path = `${itemPath(snapshot.source, item.id)}.md`): ProjectedDocument {
   const observed = new Map(item.fields.map(field => [field.id, field]));
   const fields: ProjectedField[] = [];
   const written: Written[] = [];
-  for (const mapping of profile.fields) {
-    const { fieldId, itemKind } = mapping;
+  for (const mapping of mappingsOf(snapshot.source.provider, profile, item)) {
+    const { fieldId } = mapping;
     const role = roles.find(wanted => wanted === mapping.role);
-    if (itemKind !== item.kind || !role) continue;
+    if (!role) continue;
     const field = observed.get(fieldId);
     if (field?.coverage !== 'observed') {
       fields.push({ fieldId, role, read: false, coverage: field?.coverage ?? 'unknown' });

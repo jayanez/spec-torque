@@ -166,3 +166,57 @@ test('the items without a place are held once, whatever the number of features',
   assert.equal(features[0].unplaced!.length, 5_000);
   assert.ok(features.every(feature => feature.unplaced === features[0].unplaced && !feature.items));
 });
+
+const placed = (reason: Unread['reason'], parents: NonNullable<Unread['parents']>): Unread =>
+  ({ ...missed(reason, ...parents.flatMap(parent => parent.itemIds)), parents });
+
+test('an item that was not read, whose parent is known, makes incomplete only the feature it belongs to', async () => {
+  const items = [item('a', 'specification'), item('s', 'requirement', 'a'), item('b', 'specification'), item('c', 'requirement')];
+  const under = (id: string) => capture(items, [placed('type-not-mapped', [{ coverage: 'observed', id, itemIds: ['spike'] }])]);
+  // Under a story of the first feature, and under its specification.
+  for (const id of ['s', 'a']) {
+    const snapshot = under(id);
+    assert.deepEqual(defaultFeatures(snapshot), [{ id: 'a', items: ['s', 'spike'] }, { id: 'b' }, { id: 'c' }], id);
+    const results = await assessLifecycle(snapshot, defaultProfile(snapshot), defaultFeatures(snapshot));
+    assert.deepEqual(results.map(result => result.unread.filter(row => row.itemIds.includes('spike')).map(row => row.roles.length > 0)), [[true], [false], [false]]);
+  }
+  // Without the parent nobody knows, as before.
+  const unknown = defaultFeatures(capture(items, [missed('type-not-mapped', 'spike')]));
+  assert.deepEqual(unknown.map(feature => feature.unplaced), [['spike'], ['spike'], ['spike']]);
+  // One that has no parent belongs to none of them, unless an item names it as its child.
+  const alone = placed('type-not-mapped', [{ coverage: 'absent', itemIds: ['spike'] }]);
+  assert.ok(defaultFeatures(capture(items, [alone])).every(feature => !feature.unplaced && !feature.items?.includes('spike')));
+  const named = defaultFeatures(capture([item('a', 'specification', undefined, ['spike']), item('b', 'specification')], [alone]));
+  assert.deepEqual(named, [{ id: 'a', items: ['spike'] }, { id: 'b' }]);
+});
+
+test('a chain of items that were not read is followed, and one that ends at an unknown place has no place', () => {
+  const items = [item('a', 'specification'), item('t', 'task', 'spike'), item('b', 'specification')];
+  const under = (id: string): Unread => placed('type-not-mapped', [{ coverage: 'observed', id, itemIds: ['spike'] }]);
+  // The task is read, and its parent is not: both are of the feature above. An item of another scope joins them too.
+  assert.deepEqual(defaultFeatures(capture(items, [under('a')])), [{ id: 'a', items: ['t', 'spike'] }, { id: 'b' }]);
+  const far = placed('outside-scope', [{ coverage: 'observed', id: 'a', itemIds: ['far'] }]);
+  assert.deepEqual(defaultFeatures(capture(items, [under('far'), far]))[0], { id: 'a', items: ['t', 'spike'] });
+  const lone = [item('a', 'specification'), item('b', 'specification')];
+  assert.deepEqual(defaultFeatures(capture(lone, [under('gone'), missed('not-received', 'gone')])).map(feature => [...feature.unplaced!].sort()),
+    [['gone', 'spike'], ['gone', 'spike']]);
+  // A parent that the capture does not mention is another feature.
+  assert.deepEqual(defaultFeatures(capture(lone, [under('elsewhere')])), [{ id: 'a' }, { id: 'b' }]);
+});
+
+test('a chain of 60,000 items that were not read is walked once', () => {
+  const ids = Array.from({ length: 60_000 }, (_, index) => 'n' + index);
+  const parents = ids.map((id, index) => ({ coverage: 'observed' as const, id: index ? ids[index - 1] : 'a', itemIds: [id] }));
+  const started = performance.now();
+  const [feature] = defaultFeatures(capture([item('a', 'specification')], [placed('type-not-mapped', parents)]));
+  assert.equal(feature.items!.length, 60_000);
+  assert.ok(performance.now() - started < 5_000);
+});
+
+test('an unread item under one of another scope, whose own parent nobody knows, may belong to a feature', () => {
+  const items = [item('b', 'specification'), item('c', 'specification', undefined, closed)];
+  const under = placed('type-not-mapped', [{ coverage: 'observed', id: 'o', itemIds: ['x'] }]);
+  assert.deepEqual(defaultFeatures(capture(items, [under, missed('outside-scope', 'o')])), [{ id: 'b', unplaced: ['x'] }, { id: 'c' }]);
+  // With a known end the place of both is known.
+  assert.deepEqual(defaultFeatures(capture(items, [under, placed('outside-scope', [{ coverage: 'absent', itemIds: ['o'] }])])), [{ id: 'b' }, { id: 'c' }]);
+});

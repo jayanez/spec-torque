@@ -11,10 +11,11 @@ type Operations = readonly { target: { itemId: string; fieldId: string }; before
 const escaped = (params: Record<string, string>) =>
   Object.fromEntries(Object.entries(params).map(([name, value]) => [name, snapshotJson(value).slice(1, -1)]));
 
-/** Why missing access blocks, one line per blocked item or field. The plan keeps only the code. */
+/** Why missing access, or a field that is only read, blocks: one line per blocked item or field. The plan keeps only the code. */
 export function describeMissingAccess(blockers: readonly { itemId: string; fieldId?: string; reason: string }[], language: Language) {
   return blockers.flatMap(({ itemId, fieldId, reason }) => {
     const why = reason === 'forbidden' ? t(language, 'lifecycle.reconcile.forbidden')
+      : reason === 'read-only' ? t(language, 'lifecycle.reconcile.readOnly')
       : reason === 'unproven-format' && fieldId !== undefined ? formatUnprovenText(fieldId, language) : undefined;
     return why ? [`${[itemId, ...(fieldId === undefined ? [] : [fieldId])].map(id => snapshotJson(id)).join(' · ')}: ${why}\n`] : [];
   }).join('');

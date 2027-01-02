@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { analyze } from '../src/core/analyze.js';
 import { assessLifecycle, evidenceOrigin, type FeatureChoice, type LifecycleAssessment } from '../src/core/lifecycle-assessment.js';
 import { defaultFeatures, defaultProfile } from '../src/core/lifecycle-defaults.js';
@@ -357,4 +359,102 @@ test('the report gives the lines of a passage and counts the findings that it do
   const unread = await assess(capture([item('1', 'requirement', undefined, [], observed('body', 'The system MUST store it.'), { id: AZURE_CRITERIA, coverage: 'unknown' })], providers[0]));
   assert.match(lifecycleReport(unread, 'en'), /\n- 1 finding of I1\.2 is not shown: text that was not read could contradict it\.\n/);
   assert.match(lifecycleReport(unread, 'es'), /\n- No se muestra 1 hallazgo de I1\.2: /);
+});
+
+test('a text that could not be read says nothing of its format, even with a mark', async () => {
+  const broken = observed('body', '{"type":"nonsense"}', 'adf-json');
+  const result = await assess(capture([item('1', 'requirement', undefined, [], broken, { id: 'format:body', coverage: 'unknown' })], providers[1]));
+  assert.deepEqual(result.unprovenFormats, []);
+  assert.ok(result.unread.some(entry => entry.fieldId === 'body' && entry.reason === 'unsupported'), JSON.stringify(result.unread));
+});
+
+test('501 documents without a plan are refused for their number, and no plan is blamed', async () => {
+  const ids = Array.from({ length: 501 }, (_, index) => String(index + 1));
+  const snapshot = capture(ids.map(id => item(id, 'requirement', undefined, [], body('Why.'))));
+  await assert.rejects(assessLifecycle(snapshot, defaultProfile(snapshot), [{ id: '1', items: ids.slice(1) }]),
+    (error: LimitError) => error instanceof LimitError && error.message === 'Feature 1: 501 documents; the analysis limit is 500.');
+});
+
+const REPRO_STEPS = 'Microsoft.VSTS.TCM.ReproSteps';
+const bug = (...fields: Field[]): LifecycleItemV1 => ({ ...item('1', 'requirement', undefined, [], ...fields), type: { name: 'Bug' } });
+
+test('the repro steps of an Azure bug count as its description does, and each text keeps its own evidence', async () => {
+  const text = words.en.description.split('\n\n');
+  const html = written('html', text);
+  const empty = { coverage: 'absent' } as const;
+  const run = (...fields: Field[]) => assess(capture([bug(...fields)], providers[0]));
+  const described = await run(observed('body', html, 'html'), { id: REPRO_STEPS, ...empty });
+  const repro = await run({ id: 'body', ...empty }, observed(REPRO_STEPS, html, 'html'));
+  assert.deepEqual([statuses(repro.assessment), repro.unread], [statuses(described.assessment), described.unread]);
+  assert.ok(repro.assessment.summary.partial + repro.assessment.summary.supported > 0);
+  const finding = repro.assessment.findings[0].evidence[0];
+  assert.equal(evidenceOrigin(repro, finding)?.fieldId, REPRO_STEPS);
+  // Both are the text of the author: none replaces the other.
+  const both = await run(observed('body', '<p>Seen in booking.</p>', 'html', '3'), observed(REPRO_STEPS, html, 'html', '4'));
+  assert.match(both.documents[0].content, /Seen in booking\.[^]*FR-001/);
+  assert.deepEqual(both.documents[0].fields.map(field => [field.fieldId, field.role, field.read]),
+    [['body', 'requirement', true], [REPRO_STEPS, 'requirement', true], ...both.documents[0].fields.slice(2).map(field => [field.fieldId, field.role, field.read])]);
+});
+
+test('repro steps that were not received are unknown, and another type or provider lacks nothing', async () => {
+  const described = observed('body', '<p>Why.</p>', 'html');
+  const unread = async (entry: LifecycleItemV1, source = providers[0]) => (await assess(capture([entry], source))).unread
+    .filter(row => row.fieldId === REPRO_STEPS).map(row => row.reason);
+  assert.deepEqual(await unread(bug(described, { id: REPRO_STEPS, coverage: 'unknown' })), ['unknown']);
+  // A capture of a bug that says nothing of them did not read them.
+  assert.deepEqual(await unread(bug(described)), ['unknown']);
+  for (const coverage of ['absent', 'not-applicable'] as const) assert.deepEqual(await unread(bug(described, { id: REPRO_STEPS, coverage })), []);
+  assert.deepEqual(await unread(item('1', 'requirement', undefined, [], described)), []);
+  assert.deepEqual(await unread(bug(body('Why.')), providers[2]), []);
+  const gaps = (language: 'en' | 'es') => assess(capture([bug(described, { id: REPRO_STEPS, coverage: 'unknown' })], providers[0]))
+    .then(result => assessmentGaps(result, language).incomplete.join('\n'));
+  assert.match(await gaps('en'), /Repro steps/);
+  assert.match(await gaps('es'), /Pasos para reproducir/);
+});
+
+test('Project fields that were not received are listed by name and change no status', async () => {
+  const run = (...fields: Field[]) => assess(capture([item('1', 'requirement', undefined, [], body(words.en.description), ...fields)]));
+  const [marked, whole] = [await run({ id: 'project-fields', coverage: 'unknown' }), await run()];
+  assert.deepEqual(marked.unread.filter(row => row.fieldId), [{ roles: [], reason: 'unknown', itemIds: ['1'], fieldId: 'project-fields' }]);
+  assert.deepEqual([statuses(marked.assessment), marked.assessment.summary], [statuses(whole.assessment), whole.assessment.summary]);
+  assert.match(assessmentGaps(marked, 'en').listed.join('\n'), /^Project fields/m);
+  assert.match(assessmentGaps(marked, 'es').listed.join('\n'), /^Campos del Project/m);
+});
+
+test('features share the list of what was not read, and each one leaves out its own items', async () => {
+  setFlagsFromString('--expose_gc');
+  const gc = runInNewContext('gc') as () => void;
+  const ids = Array.from({ length: 50_000 }, (_, index) => 'u' + index), count = 100;
+  const items = Array.from({ length: count }, (_, index) => ({ ...item('s' + index, 'requirement', undefined, [], body('Why.')), links: { coverage: 'partial' as const, entries: [] } }));
+  // Half of them have no known place, and the rest are spread over the features.
+  const parents = items.map(({ id }, at) => ({ coverage: 'observed' as const, id, itemIds: ids.filter((_, index) => index % 2 === 0 && index / 2 % count === at) }));
+  const snapshot = capture(items, undefined, [{ reason: 'type-not-mapped', type: { name: 'Risk' }, count: ids.length, itemIds: ids, parents }]);
+  const features = defaultFeatures(snapshot), profile = defaultProfile(snapshot);
+  gc();
+  const before = process.memoryUsage().heapUsed;
+  const results = await assessLifecycle(snapshot, profile, features);
+  gc();
+  const kept = (process.memoryUsage().heapUsed - before) / 1e6;
+  assert.ok(kept < 14, `${Math.round(kept)} MB`);
+  for (const at of [0, 99]) {
+    const listed = results[at].unread.filter(entry => !entry.roles.length);
+    const own = new Set(parents[at].itemIds);
+    assert.deepEqual(listed.map(entry => [...entry.itemIds].sort()), [ids.filter((id, index) => index % 2 === 0 && !own.has(id)).sort()]);
+  }
+});
+
+test('the Project fields of the chosen plan are listed once, whether it is a member or not', async () => {
+  const mark = { id: 'project-fields', coverage: 'unknown' } as const;
+  const snapshot = capture([item('1', 'requirement', undefined, [], body('Why.')), item('2', 'requirement', undefined, [], body('Plan.'), mark)]);
+  for (const items of [[], ['2']]) {
+    const result = await assess(snapshot, { items, plan: { from: 'item', itemId: '2' } });
+    assert.deepEqual(result.unread.filter(entry => entry.fieldId === 'project-fields').map(entry => entry.itemIds), [['2']]);
+  }
+});
+
+test('an unread item of another feature that is chosen as the plan is only the plan', async () => {
+  const open = (id: string): LifecycleItemV1 => ({ ...item(id, 'requirement', undefined, [], body('Why.')), links: { coverage: 'partial', entries: [] } });
+  const risk: Unread = { reason: 'type-not-mapped', type: { name: 'Risk' }, itemIds: ['8', '9'], count: 2, parents: [{ coverage: 'observed', id: '2', itemIds: ['8', '9'] }] };
+  const result = await assess(capture([open('1'), open('2')], undefined, [risk]), { plan: { from: 'item', itemId: '9' } });
+  assert.deepEqual(result.unread.map(entry => [entry.roles, entry.itemIds]), [[['plan'], ['9']], [[], ['8']]]);
 });

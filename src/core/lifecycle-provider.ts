@@ -67,7 +67,7 @@ type Links = NonNullable<LifecycleItemV1['links']>;
 export type LifecycleLink = Links['entries'][number];
 
 /** One thing that a read was asked for, or found, and did not capture. Without `id` it can only be counted. */
-export interface LeftOut { reason: Unread['reason']; id?: string; type?: ItemType }
+export interface LeftOut { reason: Unread['reason']; id?: string; type?: ItemType; parent?: LifecycleItemV1['parent']; key?: string }
 
 /** A type as the provider names it. Undefined when it gave none that can be recorded. */
 export function itemType(name: unknown, id?: unknown): ItemType | undefined {
@@ -77,17 +77,29 @@ export function itemType(name: unknown, id?: unknown): ItemType | undefined {
   return known.success ? { name: named.data, id: known.data } : { name: named.data };
 }
 
-/** By reason and type, in the order first seen. Each identifier is named once. */
+/** By reason and type, in the order first seen. Each identifier is named once. In a group, the items with one parent
+ *  share it, so a type keeps its count and a capture grows with its items and never with the pairs. */
 export function groupUnread(rows: LeftOut[]): Unread[] {
   const groups = new Map<string, Unread>();
+  const places = new Map<string, NonNullable<Unread['parents']>[number]>();
   const named = new Set<string>();
-  for (const { reason, id, type } of rows) {
+  for (const { reason, id, type, parent, key: shown } of rows) {
     if (id !== undefined && named.has(id)) continue;
     const key = JSON.stringify([reason, type?.name, type?.id]);
     let group = groups.get(key);
     if (!group) groups.set(key, group = { reason, ...(type ? { type } : {}), count: 0, itemIds: [] });
     group.count! += 1;
-    if (id !== undefined) { named.add(id); group.itemIds.push(id); }
+    if (id === undefined) continue;
+    named.add(id);
+    group.itemIds.push(id);
+    if (shown !== undefined) (group.keys ??= []).push({ id, key: shown });
+    if (parent?.coverage !== 'observed' && parent?.coverage !== 'absent') continue;
+    const at = JSON.stringify([key, parent]);
+    const place = places.get(at);
+    if (place) { place.itemIds.push(id); continue; }
+    const added = { ...parent, itemIds: [id] } as NonNullable<Unread['parents']>[number];
+    places.set(at, added);
+    (group.parents ??= []).push(added);
   }
   return [...groups.values()];
 }

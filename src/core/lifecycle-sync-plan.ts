@@ -1,6 +1,8 @@
 import { contentHash } from './artifacts.js';
 import { sourceIdentifier, unprovenFormat, type SourceSnapshotV1 } from './lifecycle.js';
 import type { SourceProfileV1 } from './lifecycle-profile.js';
+import { REPRO_STEPS } from './lifecycle-provider.js';
+import { mappingsOf } from './lifecycle-projection.js';
 import { sealSyncPlan } from './lifecycle-sync-batch.js';
 import { reconcileSnapshots } from './lifecycle-reconciliation.js';
 
@@ -83,6 +85,14 @@ export async function planFieldUpdates(profile: SourceProfileV1, local: SourceSn
   for (const itemId of orderedIds) {
     if (!availableItems.has(itemId) && !blockedItems.has(itemId)) {
       blockers.push({ itemId, reason: 'unresolved-predecessor' });
+    }
+  }
+  // Said after the rest is decided: a field that is only read holds back no other field and no item that depends on it.
+  for (const itemId of orderedIds) {
+    const item = externalItems.get(itemId) ?? localItems.get(itemId);
+    if (item && profile.fields.some(({ itemKind, fieldId }) => itemKind === item.kind && fieldId === REPRO_STEPS) &&
+        mappingsOf(profile.source.provider, profile, item).some(({ fieldId }) => fieldId === REPRO_STEPS)) {
+      blockers.push({ itemId, fieldId: REPRO_STEPS, reason: 'read-only' });
     }
   }
   const eligible = operations.filter(operation => availableItems.has(operation.target.itemId));

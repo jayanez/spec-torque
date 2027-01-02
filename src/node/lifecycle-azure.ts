@@ -6,7 +6,7 @@ import { typesFor } from '../core/lifecycle-profile.js';
 import { DEPENDENCIES_FIELD, formatFieldId, type LifecycleItemV1 } from '../core/lifecycle.js';
 import {
   DESCRIPTION, field, fieldsObject, itemCoverage, itemType, LifecycleWaitError, label, linkList, list, listLimit, numericId, projectGuid,
-  readableProject,
+  readableProject, REPRO_STEPS,
   type Account, type CapturedField, type CommonRead, type Discovery, type DiscoveryOption, type LeftOut, type LifecycleLink, type ProviderFieldUpdate,
   type ProviderRefusal, type ProviderRequest, type ProviderUpdates, type UpdateSession,
 } from '../core/lifecycle-provider.js';
@@ -201,7 +201,7 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
       if (!ids.includes(id) || items.has(id)) throw new Error('Unexpected Azure work item identity.');
       received.add(id);
       if (row.fields['System.TeamProject'] !== project.data.name || row.fields['System.AreaPath'] !== request.area) {
-        leftOut.push({ reason: 'outside-scope', id });
+        leftOut.push({ reason: 'outside-scope', id, parent: azureRelations(row.relations ?? []).parent });
         continue;
       }
       if (expectedActor !== undefined) {
@@ -210,9 +210,11 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
       }
       const revision = String(row.rev);
       const type = itemType(row.fields['System.WorkItemType']);
-      const kind = itemKind(type, { provider: 'azure-devops', level: type && !mappedKind(type, types) ? await levelOf(type.name) : undefined }, types);
+      const level = type && !mappedKind(type, types) ? await levelOf(type.name) : undefined;
+      const kind = itemKind(type, { provider: 'azure-devops', level }, types);
+      const { dependencies, dependenciesKnown, parent, links } = azureRelations(row.relations ?? []);
       if (!type || !kind) {
-        leftOut.push({ reason: 'type-not-mapped', id, type });
+        leftOut.push({ reason: 'type-not-mapped', id, type, parent });
         continue;
       }
       const fields = [
@@ -228,9 +230,11 @@ export async function readAzure(request: AzureReadRequest, get: ProviderRequest,
         return entry;
       };
       fields.push(await rich(azureDescription, DESCRIPTION));
+      // Every field that holds a value comes with the item, so a text here is never left behind, whatever the type. An
+      // empty one is asked about only for a bug: in another type it says nothing.
+      if (row.fields[REPRO_STEPS] !== undefined || type.name === 'Bug' || level === 'bug') fields.push(await rich(REPRO_STEPS, REPRO_STEPS));
       if (kind !== 'task') fields.push(await rich(azureCriteria, azureCriteria));
       fields.push(...proofs);
-      const { dependencies, dependenciesKnown, parent, links } = azureRelations(row.relations ?? []);
       // Recorded as a field, as the GitHub reader does: the coverage of the item alone does not say which data is missing.
       if (!dependenciesKnown) fields.push({ id: DEPENDENCIES_FIELD, coverage: 'unknown' });
       items.set(id, { id, key: id, kind, fields, coverage: itemCoverage(fields, dependenciesKnown && parent.coverage !== 'unknown'),
