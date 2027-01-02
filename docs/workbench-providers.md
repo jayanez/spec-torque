@@ -21,21 +21,30 @@ does not accept them. What was checked with real accounts is in
    `read:project`, it names that permission.
 3. **Choose the scope.** Pick the project from the list the credential can see.
    Azure then lists its area paths. Jira lists its paragraph custom fields and
-   preselects one named for acceptance criteria.
-4. **Select items.** Azure lists the items of that area path of type
-   `User Story`, `Product Backlog Item`, `Requirement` or `Task`. It does not
-   list the `Issue` items of the Basic process. For an area of up to 400 items
-   the answer also counts the types that were left out, by name; the Workbench
-   does not show that count yet. Items in an area below the
-   chosen one are not included: choose that area to read them. Jira
-   lists up to 200 issues of the project, with at most 10 result pages; only subtasks and issues of type
-   `Story` or `Task`, or their Spanish names `Historia`, `Historia de usuario`
-   and `Tarea`, can be selected. An epic, a feature or a bug is read when you add
-   its identifier by hand; [other types](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind)
-   are not, and the capture names them.
-   Filter the list and select the items to read, or add identifiers by hand.
-   **Reload list** asks the provider again and keeps your selection. A
-   personal GitHub Project is read whole.
+   preselects one named for acceptance criteria. The field is optional: with
+   **None: use the description**, only the description of each issue is read.
+4. **Select items.** Azure lists the items of that area path, and Jira the
+   issues of the project, with at most 10 result pages: up to 200 that can be
+   chosen, besides those of a type that is not read. Items in an area below
+   the chosen one are not included: choose that area to read them. The list is a
+   tree by parent; an item whose parent is not in the list is marked **Parent not
+   read**. **Add their children** adds every level under what is
+   selected and says how many items that is; what does not fit in one read is
+   counted as not added. A type that the
+   [rules](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind) give no
+   kind is listed above the items under **Other types**, with its count. Its control
+   says **Not read**, and its items are left out, until you choose a kind in it. In an Azure area of more
+   than 400 items, and when a Jira list stops before its end, a type has no
+   count. An item whose type the provider did not send is counted there too, with
+   no control. When Azure refuses or does not give the backlog levels, which say
+   what each type is, the list says so. The choice is kept for
+   this connection and project only; nothing is stored or written to the
+   provider. Filter the list and select the items to read, or add identifiers by
+   hand. **Reload list** asks the provider again and keeps your selection. A
+   personal GitHub Project is read whole: the types that were not read appear in
+   the summary of the capture, where **Read as** and **Read again** read the
+   same scope with your choice. A type that GitHub did not send is called **Type
+   not sent by GitHub**.
 5. Choose **Read and open in Analyze**. Inspect the provenance summary or select
    an item to see its captured fields. A field with no mark was read; a warning
    and a short text mark one that was not received, is not supported, that the
@@ -68,7 +77,7 @@ does not accept them. What was checked with real accounts is in
 | Azure Boards | Organization, token | Project, area path, work items | Organization PAT with Work Items (Read) and Project and Team (Read), or a Microsoft Entra access token |
 | Jira Cloud | Site, account email, token type, token | Project, acceptance criteria field, issues | API token with scopes `read:jira-work` and `read:jira-user`, or an API token without scopes |
 
-Lists are bounded: at most 200 projects, areas or items and 50 personal Projects.
+Lists are bounded: at most 200 projects, areas or items that can be chosen, and 50 personal Projects.
 A list says when it is incomplete. Item identifiers can be added by hand, also when the list does not load.
 For Jira, select the token type: a token with scopes is sent only to
 `api.atlassian.com` for that site, and a token without scopes only to the site
@@ -87,8 +96,8 @@ it blocks and the one it duplicates are read too. These relations can put into a
 names of repositories outside the Project, private ones included, that the token can read;
 check them before you share a capture. The issue type says what an issue is: `Feature` a specification,
 `Bug` or no type a requirement, and `Task` a task. An issue with any other type, or whose type
-was not received (`REDACTED`), is not read. The CLI can read it with a mapping in the profile;
-the Workbench cannot yet. A read takes one request for every 20 cards (5 for
+was not received (`REDACTED`), is not read. Choose **Read as** in the capture summary, or map it in the
+`types` of a profile for the CLI. A read takes one request for every 20 cards (5 for
 100 cards, 25 for 500), one more for each further page of field values or of relations, and
 at most 100 of the latter. At worst, 500 cards take 1,651 requests; the Workbench discards
 a read that lasts over 300 seconds, so select open cards or a smaller Project if it does. For Azure and Jira, a capture
@@ -99,8 +108,7 @@ When the format of a text cannot be proven, its field is marked **Format not pro
 card says that it is kept as HTML and is not updated; the summary counts those items, apart from
 other missing data.
 For Jira the criteria field is optional in the CLI: without `--criteria-field` the
-specification is the description, and nothing says that criteria are missing. The
-Workbench form still requires it. A capture never records that field as not
+specification is the description, and nothing says that criteria are missing. In the Workbench, choose **None: use the description**. A capture never records that field as not
 applicable: when Jira leaves it out, it is unknown. The list of issues is incomplete
 when Jira does not end it, repeats or empties its page token, sends a page that
 adds no issue, or fails on a later page.

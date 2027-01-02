@@ -188,7 +188,7 @@ function pages(...answers: { keys: string[]; next?: string | null; isLast?: bool
   const get = async (_url: string, body?: object) => {
     bodies.push(body as Record<string, unknown>);
     const page = answers[Math.min(bodies.length - 1, answers.length - 1)];
-    return { issues: page.keys.map(key => ({ key, fields: {} })), ...(page.next === undefined ? {} : { nextPageToken: page.next }),
+    return { issues: page.keys.map(key => ({ key, fields: { issuetype: { name: 'Story', subtask: false } } })), ...(page.next === undefined ? {} : { nextPageToken: page.next }),
       ...(page.isLast === undefined ? {} : { isLast: page.isLast }) };
   };
   return { bodies, get, list: () => jiraItems(get, site, 'LAB') };
@@ -228,6 +228,32 @@ for (const [name, answers, requests, options] of [
     assert.equal(run.bodies.length, requests);
     assert.equal(result.options.length, options);
     assert.equal(result.limited, true);
+  });
+}
+
+test('issues of a type that is not read do not take the places of those that can be chosen', async () => {
+  const typed = (name: string, from: number, count: number) => keys(from, count)
+    .map(key => ({ key, fields: { issuetype: { name, subtask: false } } }));
+  const answers = [{ issues: typed('Risk', 1, 200), nextPageToken: 'a' }, { issues: typed('Story', 201, 200), nextPageToken: 'b' }];
+  let requests = 0;
+  const found = await jiraItems(async () => answers[requests++], site, 'LAB');
+  assert.deepEqual([requests, found.options.filter(option => !option.disabled).length, found.options.length], [2, 200, 400]);
+  assert.deepEqual([found.limited, found.uncounted], [true, true]);
+  // Every issue was seen, and every type that is not read is in the list, so its count is true.
+  const ended = [{ issues: typed('Risk', 1, 150), nextPageToken: 'a' }, { issues: typed('Story', 151, 200), isLast: true }];
+  let asked = 0;
+  const whole = await jiraItems(async () => ended[asked++], site, 'LAB');
+  assert.deepEqual([whole.options.filter(option => !option.disabled).length, whole.limited, whole.uncounted], [200, false, undefined]);
+});
+
+for (const [type, uncounted] of [['Story', undefined], ['Risk', true]] as const) {
+  test(`a whole list with more than 200 issues of type ${type} is cut, and says so`, async () => {
+    const page = (from: number, count: number) => keys(from, count).map(key => ({ key, fields: { issuetype: { name: type, subtask: false } } }));
+    // A page of types that are not read does not end the list; one of 200 that are read does, so the last is short.
+    const answers = [{ issues: page(1, 150), nextPageToken: 'a' }, { issues: page(151, 51), isLast: true }];
+    let asked = 0;
+    const found = await jiraItems(async () => answers[asked++], site, 'LAB');
+    assert.deepEqual([found.options.length, found.limited, found.uncounted], [200, true, uncounted]);
   });
 }
 

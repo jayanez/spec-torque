@@ -2128,7 +2128,17 @@
      "Accept": "application/json",
      "Content-Type": "application/json"
     },
-    "body": "{\"ids\":[4],\"fields\":[\"System.Title\",\"System.WorkItemType\",\"System.State\"],\"errorPolicy\":\"Omit\"}",
+    "body": "{\"ids\":[4],\"fields\":[\"System.Title\",\"System.WorkItemType\",\"System.State\",\"System.Parent\"],\"errorPolicy\":\"Omit\"}",
+    "redirect": "manual",
+    "timeout": 15000
+   },
+   {
+    "url": "https://dev.azure.com/sandbox/My%20Lab/_apis/work/processconfiguration?api-version=7.1",
+    "method": "GET",
+    "headers": {
+     "Authorization": "Basic mock",
+     "Accept": "application/json"
+    },
     "redirect": "manual",
     "timeout": 15000
    }
@@ -2165,11 +2175,21 @@
      {
       "id": "4",
       "name": "Booking",
-      "detail": "#4 · Task · New"
+      "detail": "#4 · Task · New",
+      "type": {
+       "name": "Task"
+      },
+      "disabled": true
      }
     ],
     "limited": false,
-    "unread": []
+    "unread": [
+     {
+      "type": "Task",
+      "count": 1
+     }
+    ],
+    "unreadLevels": true
    }
   ]
  },
@@ -2241,7 +2261,7 @@
      "Accept": "application/json",
      "Content-Type": "application/json"
     },
-    "body": "{\"jql\":\"project = \\\"LAB\\\" ORDER BY key ASC\",\"maxResults\":200,\"fields\":[\"summary\",\"issuetype\",\"status\"]}",
+    "body": "{\"jql\":\"project = \\\"LAB\\\" ORDER BY key ASC\",\"maxResults\":200,\"fields\":[\"summary\",\"issuetype\",\"status\",\"parent\"]}",
     "redirect": "manual",
     "timeout": 15000
    }
@@ -2288,6 +2308,9 @@
       "id": "LAB-1",
       "name": "Booking",
       "detail": "LAB-1 · Epic · To Do",
+      "type": {
+       "name": "Epic"
+      },
       "disabled": true
      }
     ],
