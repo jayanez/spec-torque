@@ -4,8 +4,8 @@ import { LifecycleSnapshotError, type CaptureLimit } from '../core/lifecycle.js'
 import { typeMappings } from '../core/lifecycle-profile.js';
 import { CONNECTION_LIMIT, CONNECTION_MINUTES, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
-import { paced, type Hold } from './lifecycle-transport.js';
-import { LifecycleWaitError } from '../core/lifecycle-provider.js';
+import { isSignIn, paced, reflectsCredential, type Hold } from './lifecycle-transport.js';
+import { LifecycleWaitError, readableArea } from '../core/lifecycle-provider.js';
 import { GitHubAccessError, readPersonalGitHubProject } from './lifecycle-github-read.js';
 import {
   azureAccount, azureAreas, azureItems, azureProjects, githubAccess, jiraAccess, jiraAccount, jiraFields, jiraItems, jiraProjects,
@@ -17,7 +17,7 @@ const language = z.enum(['en', 'es']);
 const token = z.string().regex(/^[!-~]{8,8192}$/);
 // A project or area is placed in a provider URL path or query literal: no separators, escapes or control characters.
 const project = z.string().refine(value => value === value.trim() && readableProject(value));
-const area = z.string().min(1).max(512).refine(value => !/[\p{Cc}\p{Cf}]/u.test(value));
+const area = z.string().refine(readableArea);
 const ids = z.array(z.string().min(1).max(80)).min(1).max(LIFECYCLE_ITEM_LIMIT);
 const credential = z.discriminatedUnion('provider', [
   z.strictObject({ provider: z.literal('azure-devops'), tenant: webLabel, auth: z.enum(['entra', 'pat']), token, language }),
@@ -139,10 +139,8 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         networkFailed = true;
         throw error;
       }
-      // A redirect or a 203 is how a provider answers a credential it no longer accepts: a sign-in page, never data.
       // The Jira site lookup carries no credential, so a redirect there is about the site.
-      const signIn = new Headers(init?.headers).has('Authorization')
-        && (response.status === 203 || (response.status >= 300 && response.status < 400));
+      const signIn = isSignIn(init, response);
       // GitHub answers a spent GraphQL limit with a 200 and no data. Elsewhere a 200 is an answer, whatever limit it leaves.
       const spent = response.headers.get('x-ratelimit-remaining') === '0' && (!response.ok || input.provider === 'github-projects');
       const listed = input.provider === 'github-projects' ? response.headers.get('x-oauth-scopes') : null;
@@ -261,18 +259,7 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
         remove(id);
         return failure(403, 'credential-rejected');
       }
-      const basic = input.provider === 'jira-cloud' ? Buffer.from(input.email + ':' + secret).toString('base64')
-        : Buffer.from(':' + secret).toString('base64');
-      const serialized = JSON.stringify(value);
-      const escapedSecret = JSON.stringify(secret).slice(1, -1);
-      const escapedEvidence = JSON.stringify(escapedSecret).slice(1, -1);
-      // The start of a long credential counts too: a provider may reflect it cut short.
-      // A JWT starts with its public header and with claims that other tokens share, so the middle of its claims stands for it.
-      const claims = secret.startsWith('eyJ') ? secret.split('.')[1] ?? '' : undefined;
-      const sample = claims === undefined ? secret.slice(0, 24) : claims.slice(Math.floor(claims.length / 2)).slice(0, 24);
-      const head = secret.length > 24 && sample.length === 24 ? JSON.stringify(sample).slice(1, -1) : undefined;
-      const start = head ? [head, JSON.stringify(head).slice(1, -1)] : [];
-      if ([escapedSecret, escapedEvidence, basic, ...start].some(candidate => serialized.includes(candidate))) {
+      if (reflectsCredential(JSON.stringify(value), secret, input.provider === 'jira-cloud' ? input.email : '')) {
         remove(id);
         return failure(502, 'unsafe-provider-response');
       }

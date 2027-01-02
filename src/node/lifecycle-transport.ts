@@ -100,6 +100,25 @@ async function errorType(response: Response) {
   return typeof typeKey === 'string' && /^[A-Za-z]{1,100}$/.test(typeKey) ? typeKey : undefined;
 }
 
+/** A redirect or a 203 is how a provider answers a credential it no longer accepts: a sign-in page, never data. */
+export const isSignIn = (init: RequestInit | undefined, response: Response) => new Headers(init?.headers).has('Authorization')
+  && (response.status === 203 || (response.status >= 300 && response.status < 400));
+
+/** Whether an output, as JSON, holds the credential: the token, the start of a long one or the Basic header of it.
+ *  `user` is what a Basic header names before the token. A provider may reflect what it was sent. */
+export function reflectsCredential(serialized: string, secret: string, user = '') {
+  const basic = Buffer.from(user + ':' + secret).toString('base64');
+  const escapedSecret = JSON.stringify(secret).slice(1, -1);
+  const escapedEvidence = JSON.stringify(escapedSecret).slice(1, -1);
+  // The start of a long credential counts too: a provider may reflect it cut short.
+  // A JWT starts with its public header and with claims that other tokens share, so the middle of its claims stands for it.
+  const claims = secret.startsWith('eyJ') ? secret.split('.')[1] ?? '' : undefined;
+  const sample = claims === undefined ? secret.slice(0, 24) : claims.slice(Math.floor(claims.length / 2)).slice(0, 24);
+  const head = secret.length > 24 && sample.length === 24 ? JSON.stringify(sample).slice(1, -1) : undefined;
+  const start = head ? [head, JSON.stringify(head).slice(1, -1)] : [];
+  return [escapedSecret, escapedEvidence, basic, ...start].some(candidate => serialized.includes(candidate));
+}
+
 /** JSON requests with a credential, as Azure DevOps and Jira take them. */
 export function transport(authorization: string, fetcher: typeof fetch): ProviderRequest {
   return async (url: string, body?: object, patch = false): Promise<unknown> => {
