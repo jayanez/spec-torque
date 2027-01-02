@@ -73,6 +73,17 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    revisión anterior. La conexión sigue abierta mientras visitas otras
    pestañas, y la barra de navegación lo indica. Termina al desconectar, cuando
    Fuentes muestra otra fuente o al pasar 30 minutos.
+7. **Evaluación**, junto a **Evidencia**, puntúa una feature de la captura como una
+   especificación local. Elige la feature y su plan, que es un documento del
+   repositorio abierto o un elemento, cambia sus elementos si hace falta y pulsa
+   **Evaluar**. El resultado tiene la nota, las dimensiones, los hallazgos y las 40
+   prácticas. Un hallazgo o una línea citada abre el **Pasaje original** con su
+   elemento, campo y revisión. Una feature sin plan, sin tareas o con texto sin leer
+   no tiene total, y **Qué falta** dice por qué. Un resultado avisa si tu elección o
+   la captura cambiaron después. **Abrir perfil** y **Descargar perfil** usan el
+   mismo archivo `source-profile` que la CLI. Todo se ejecuta en el navegador y no
+   escribe nada; **Exportar informe privado** descarga un archivo con el texto de los
+   elementos, después de avisarlo. También funciona con una captura importada.
 
 | Proveedor | Escribes | Eliges en listas | Credencial |
 |---|---|---|---|
@@ -93,8 +104,8 @@ En GitHub, un proyecto visible puede contener tarjetas ocultas y la captura pued
 alcanzar un límite de paginación. Si a un token classic le falta `repo`, el resumen
 lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
 una pull request solo se leen el título y los campos del proyecto. Una pull request o
-una tarjeta archivada no formarán parte de una feature al evaluar una captura, algo que
-hace `lifecycle-assess` y todavía ninguna pantalla; un borrador sí puede. Los bloqueos de una
+una tarjeta archivada no formarán parte de una feature al evaluar una captura, en la pestaña
+**Evaluación** o con `lifecycle-assess`; un borrador sí puede. Los bloqueos de una
 issue se leen como sus dependencias; si no se leyeron todos, queda como parcial. También
 se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. Estas
 relaciones pueden meter en una captura nombres de repositorios ajenos al Project, privados

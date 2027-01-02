@@ -70,6 +70,18 @@ does not accept them. What was checked with real accounts is in
    connection stays open while you visit other tabs, and the navigation bar says
    so. It ends when you disconnect, Sources shows another source, or 30
    minutes pass.
+7. **Assessment**, beside **Evidence**, scores one feature of the capture as a
+   local specification. Choose the feature and its plan, which is a document of
+   the open repository or an item, change its items if needed, and select
+   **Assess**. The result has the score, the dimensions, the findings and the 40
+   practices. A finding or a cited line opens the **Original passage** with its
+   item, field and revision. A feature without a plan, without tasks or with text
+   that was not read has no total, and **What is missing** says why. A result says
+   so when your choice or the capture changed after it. **Open profile** and
+   **Download profile** use the same `source-profile` file as the CLI. All of it
+   runs in the browser and writes nothing; **Export private report** downloads a
+   file with the text of the items, after saying so. Assessment works on an
+   imported capture too.
 
 | Provider | You enter | You choose from lists | Credential |
 |---|---|---|---|
@@ -89,7 +101,7 @@ can contain redacted cards, and the capture can reach a pagination limit. If a
 classic token does not have `repo`, the summary says so next to those cards.
 Draft cards are read with their description. For a pull request, only the title
 and the Project fields are read. A pull request or an archived card will not be part
-of a feature when a capture is assessed, which `lifecycle-assess` does and no screen does yet. A draft
+of a feature when a capture is assessed, in the **Assessment** tab or with `lifecycle-assess`. A draft
 can be part of one. The blockers of an issue are read as its dependencies; an issue
 whose blockers were not all read is marked partial. Its issue type, sub-issues, the issues
 it blocks and the one it duplicates are read too. These relations can put into a capture the

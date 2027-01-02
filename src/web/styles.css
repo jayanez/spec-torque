@@ -465,3 +465,96 @@
 @media (max-width: 760px) { .document-list { max-block-size: 15rem; overflow-y: auto } }
 .document-path { margin: 0 0 .6rem; font-size: .82rem; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere }
 .panel-header + .source-card { margin-block-start: 0 }
+
+/* The assessment of a capture (#488): its tabs above the main column, and the passage beside the result. */
+.capture-workspace { grid-template-rows: auto 1fr }
+.capture-workspace > .capture-items { grid-column: 1; grid-row: 1 / -1 }
+.capture-workspace > .capture-tabs { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; block-size: 44px; padding: 0 28px; border-block-end: 1px solid var(--line) }
+.capture-tabs .work-tabs { align-self: stretch; flex-wrap: nowrap; margin: 0; border: 0 }
+.capture-tabs .work-tabs button { block-size: 44px }
+/* The heading of the list is on the line of the tabs, and what is below them starts at one height in both columns. */
+@media (min-width: 761px) {
+  .capture-workspace > .capture-items { padding-block-start: 0 }
+  .capture-items .capture-items-body > .panel-header { flex: none; block-size: 44px; min-block-size: 0; margin-block-end: 26px }
+}
+.capture-workspace > .analysis { grid-column: 2; grid-row: 2 }
+@media (max-width: 760px) { .capture-workspace > .capture-tabs { padding: 0 16px } }
+.assess-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.2rem; padding: 1rem 1.1rem; background: white; border: 1px solid var(--line); border-radius: .6rem }
+.assess-wide { grid-column: 1 / -1; margin: 0 }
+.assess-field { display: grid; gap: .3rem; font-size: .8rem; font-weight: 650; min-inline-size: 0 }
+.assess-field select { inline-size: 100%; font-weight: 400; min-block-size: 36px }
+.assess-members-heading { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem }
+.assess-members h2 { font-size: .8rem; margin: 0 }
+.assess-members-heading .quiet-action { margin: 0 }
+.assess-members ul { list-style: none; margin: .2rem 0 0; padding: 0; max-block-size: 11rem; overflow-y: auto; font-size: .8rem; line-height: 1.7; overflow-wrap: anywhere }
+.assess-members label { display: flex; align-items: flex-start; gap: .45rem }
+.assess-members input { inline-size: auto; min-block-size: 0; margin-block-start: .35rem }
+.assess-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem }
+.assess-actions .quiet-action { margin-block: 0; margin-inline-end: 0 }
+.assess-actions button.quiet-action { margin-inline-start: 0 }
+/* While it assesses, the button keeps the focus and looks disabled. */
+.assess-actions button[aria-disabled=true] { cursor: default; opacity: .5 }
+.file-action { cursor: pointer; margin-inline-start: auto }
+.file-action:focus-within { outline: 3px solid var(--accent); outline-offset: 3px }
+.assess-empty { margin: 1.2rem 0; color: var(--muted) }
+.assess-problem { margin: 1rem 0 0; color: #8a2c22 }
+.assess-problem.with-hint p { margin: 0 }
+.assess-result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; margin-block-start: 1.75rem }
+.assess-result > * { margin: 0 }
+.assess-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem }
+.assess-detail { min-inline-size: 0 }
+@media (min-width: 1251px) {
+  .assess-layout { grid-template-columns: minmax(0, 1fr) minmax(250px, 32%) }
+  .assess-passage-body { position: sticky; inset-block-start: 16px; max-block-size: calc(100vh - 32px); overflow-y: auto }
+}
+.assess-result, .assess-passage { min-inline-size: 0; overflow-wrap: anywhere }
+.assess-passage { align-self: stretch }
+/* Its heading has the line of the tabs beside it, and its text starts where their list does. */
+.assess-result .work-tabs, .assess-passage .panel-header { block-size: 44px; min-block-size: 0; margin-block: 0; border-block-end: 1px solid #cbd7df }
+.assess-passage [aria-live] { padding-block-start: 17px }
+.assess-passage [aria-live] > :first-child { margin-block-start: 0 }
+.assess-passage .panel-header h2 { flex: 1; font-size: 13px }
+.assess-passage .panel-header .quiet-action { margin: 0 }
+.assess-passage blockquote { margin: .6rem 0; white-space: pre-wrap; font-size: .85rem }
+.assess-passage blockquote.added { border-inline-start-style: dashed; color: var(--muted) }
+.passage-where { margin: 0 0 .2rem; font-size: .8rem }
+.assess-result header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.2rem }
+.assess-result header h2 { margin: 0 0 .2rem; font-size: 1.15rem }
+.assess-result header p { margin: 0 }
+.assess-stale { padding: .6rem .8rem; border: 1px solid #e3cb9c; border-radius: .5rem; background: #fff4df; color: #7a5210; font-size: .85rem; font-weight: 600 }
+.assess-result .dimension-note { margin: .5rem 0 0; font-size: .75rem; color: var(--muted) }
+.assess-gaps h3 { font-size: .85rem; margin: 0 0 .4rem }
+.assess-gaps ul { margin: 0; padding-inline-start: 1.1rem; font-size: .84rem; line-height: 1.55 }
+.assess-gaps.quiet ul { color: var(--muted) }
+.assess-result .findings-list > .with-hint { margin-block: .9rem 0 }
+/* One row as the other findings are, which opens its lines. */
+.id-group { border-block-end: 1px solid var(--line) }
+.id-group summary { display: flex; gap: 12px; align-items: flex-start; padding: 17px 12px; cursor: pointer }
+.id-group summary:hover { background: #e6eff3 }
+.id-group summary strong { display: block; margin: 5px 0; font-size: 13px; font-weight: 600; color: #203d4a }
+.id-group summary::after { content: '▸'; margin-inline-start: auto; color: var(--muted) }
+.id-group[open] summary::after { content: '▾' }
+.id-group ul { list-style: none; margin: 0; padding: 0 12px 12px 46px }
+.evidence-link { display: block; inline-size: 100%; text-align: start; border: 0; border-block-start: 1px solid var(--line); border-radius: 0; background: none; padding: .5rem .2rem; font-weight: 400; font-size: .82rem }
+.evidence-link small { display: block; color: var(--muted); font-size: .72rem }
+.evidence-link span { display: block; white-space: pre-wrap; overflow-wrap: anywhere }
+.evidence-link:hover, .evidence-link[aria-pressed=true] { background: #e6f1f5 }
+.file-form { margin-inline-start: .3rem; color: var(--muted) }
+.assess-notice { padding: .8rem 1rem; border: 1px solid #e3cb9c; border-radius: .6rem; background: #fff4df; font-size: .85rem }
+.assess-notice p { margin: 0 0 .6rem }
+.assess-notice button + button { margin-inline-start: .5rem }
+@media (max-width: 640px) { .assess-choice { grid-template-columns: minmax(0, 1fr) } }
+.assess-result .work-tabs span { margin-inline-start: .35rem; font-size: .75rem; color: var(--muted) }
+/* The name, the word and its help share one line. */
+.assess-result .dimension-bars > div > span, .assess-result .dimension-bars b { align-self: center }
+.assess-result .dimension-bars b { display: inline-flex; align-items: center }
+.assess-result .dimension-bars .hint-trigger { margin-block: -6px }
+/* The ten dimensions in two columns, each read downwards, so that the score takes the width and little height. */
+@media (min-width: 641px) {
+  .assess-result .dimension-bars { display: grid; grid-template: repeat(5, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 14px 28px }
+  .assess-result .dimension-bars > p { grid-column: 1 / -1 }
+  .assess-result .dimension-bars > .bar-legend { grid-row: 6 }
+  .assess-result .dimension-bars > .dimension-note { grid-row: 7; margin: 0 }
+}
+@media (min-width: 1100px) { .assess-result .overview { grid-template-columns: 150px minmax(180px, 230px) minmax(0, 1fr); gap: 24px } .assess-result .dimension-bars { grid-column: auto } }
+@media (max-width: 640px) { .assess-result .dimension-bars { grid-template-columns: minmax(0, 1fr) } .file-action { margin-inline-start: 0 } }
