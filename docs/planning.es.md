@@ -128,6 +128,23 @@ Un borrador convertido conserva el ID de su tarjeta, así que su vínculo se man
 
 Añade `--base-snapshot <archivo>` para comparar dos capturas del mismo origen, modo, idioma y ámbito. Se distinguen cambios de contenido, revisión y presencia. Los elementos omitidos permanecen desconocidos. El impacto potencial sigue las dependencias observadas. Selecciona un ID exacto con `--item` y usa `--json` para consultar los fragmentos anterior y actual de ese elemento.
 
+### Evaluar una captura
+
+`lifecycle-assess` puntúa los elementos de una captura como puntúa las specs locales. Solo lee archivos locales: no usa credenciales ni red.
+
+```sh
+spectorque lifecycle-assess captura.json --language es
+spectorque lifecycle-assess captura.json --feature 10093 --plan-file specs/001/plan.md
+spectorque lifecycle-assess captura.json --feature BOOK-1 --plan-item BOOK-9 --output informe-privado.md
+```
+
+- Sin `--profile`, se leen la descripción de cada elemento y los criterios de aceptación que tenga la captura, y se evalúan las [features por defecto](rubric.md#the-default-features-of-a-capture). Un perfil da los campos que se leen y, si tiene `features`, las features que se evalúan con sus planes. Una feature elegida sin `items` es la de por defecto. El archivo de plan que nombre un perfil no se abre, así que cuenta como no leído: pásalo con `--plan-file`.
+- Hay un resultado por feature y ninguna nota del conjunto de la captura. `--feature` admite el ID o la clave del elemento que da nombre a la feature, y conserva todo lo que deja incompleta a la de por defecto, incluidos los elementos sin leer cuyo lugar no se conoce.
+- `--plan-item` (un elemento, por ID o clave) y `--plan-file` (un archivo Markdown) eligen el plan de una feature: necesitan `--feature` y solo se admite uno.
+- Una feature sin nota nombra lo que falta o no se leyó. Un elemento sin leer no se da por ausente.
+- `--json` imprime los resultados como datos, en inglés. `--output <archivo>` escribe el informe privado en Markdown, o los datos con `--json`, y es la única escritura; no sustituye un archivo que ya exista. Los dos contienen el texto de elementos privados, igual que lo que imprime la orden: guárdalo donde solo lo lean las personas adecuadas.
+- `--language es` presenta el texto en español.
+
 ### Revisar la redacción de campos seleccionados
 
 Añade `--review-fields` con un `--item` exacto y un archivo `--profile`. El motor revisa la redacción de los campos asociados a requisitos y criterios de aceptación. Las citas identifican el campo y su revisión, con líneas del original en Markdown, líneas y desplazamientos en HTML, o un JSON Pointer al párrafo en ADF. Las estructuras no compatibles reducen la cobertura. La revisión de fragmentos no calcula una puntuación EPIC externa.

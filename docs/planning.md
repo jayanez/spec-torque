@@ -137,6 +137,23 @@ A 1.0 capture records no state category, type or links, so its items are reporte
 
 With `--base-snapshot`, the comparison also reports changes of parent and of links between two 1.1 captures (of links only where both captures read all of them, which Jira captures never do), and potential impact follows parents, child links and blocking links besides dependencies. A blocking link that is added or removed reaches the item that it blocks.
 
+### Assess a capture
+
+`lifecycle-assess` scores the items of a capture as it scores local specifications. It reads local files only: no credential and no network access is used.
+
+```sh
+spectorque lifecycle-assess capture.json
+spectorque lifecycle-assess capture.json --feature 10093 --plan-file specs/001/plan.md
+spectorque lifecycle-assess capture.json --feature BOOK-1 --plan-item BOOK-9 --output private-report.md
+```
+
+- Without `--profile`, the description of every item and the acceptance criteria that the capture holds are read, and the [default features](rubric.md#the-default-features-of-a-capture) are assessed. A profile gives the fields to read and, if it has `features`, the features to assess with their plans. A chosen feature without `items` is the default one. A plan file that a profile names is not opened, so it counts as not read: pass it with `--plan-file`.
+- There is one result per feature and no total of the capture. `--feature` takes the ID or the key of the item that names the feature, and keeps all that leaves the default one incomplete, unread items without a known place included.
+- `--plan-item` (an item, by ID or key) and `--plan-file` (a Markdown file) choose the plan of one feature: they need `--feature`, and only one of them is taken.
+- A feature without a total names what is missing or was not read. An unread item is not taken to be absent.
+- `--json` prints the results as data, in English. `--output <file>` writes the private Markdown report, or the data with `--json`, and is the only write; it does not replace an existing file. Both hold the text of private items, and so does what the command prints: store it where only the right people can read it.
+- `--language es` presents text in Spanish.
+
 ### Review wording in selected fields
 
 Add `--review-fields` with an exact `--item` and a `--profile`. The review applies the engine's line-local diagnostics to mapped requirement and acceptance criteria prose. It reports vague wording, pronoun subjects, missing identifiers and compound obligations. It keeps generated metadata outside the reviewed text and does not calculate an external EPIC score.

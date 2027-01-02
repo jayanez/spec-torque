@@ -80,8 +80,8 @@ can contain redacted cards, and the capture can reach a pagination limit. If a
 classic token does not have `repo`, the summary says so next to those cards.
 Draft cards are read with their description. For a pull request, only the title
 and the Project fields are read. A pull request or an archived card will not be part
-of a feature when a capture is assessed, which no command or screen does yet; a draft
-can be. The blockers of an issue are read as its dependencies; an issue
+of a feature when a capture is assessed, which `lifecycle-assess` does and no screen does yet. A draft
+can be part of one. The blockers of an issue are read as its dependencies; an issue
 whose blockers were not all read is marked partial. Its issue type, sub-issues, the issues
 it blocks and the one it duplicates are read too. These relations can put into a capture the
 names of repositories outside the Project, private ones included, that the token can read;

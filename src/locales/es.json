@@ -55,7 +55,8 @@
       "withoutIds_one": "{{count}} línea sin ID. El elemento tiene un ID estable: {{key}}.",
       "withoutIds_other": "{{count}} líneas sin ID. El elemento tiene un ID estable: {{key}}.",
       "withheld_one": "No se muestra {{count}} hallazgo de {{practice}}: el texto sin leer podría contradecirlo.",
-      "withheld_other": "No se muestran {{count}} hallazgos de {{practice}}: el texto sin leer podría contradecirlos."
+      "withheld_other": "No se muestran {{count}} hallazgos de {{practice}}: el texto sin leer podría contradecirlos.",
+      "totalIncomplete": "El total no incluye el texto sin leer, que no puede moverlo: esta evaluación está incompleta."
     },
     "reconcile": {
       "forbidden": "Sin acceso: una captura indica que no había permiso para leerlo. Recupera el acceso y vuelve a capturar.",
@@ -567,6 +568,28 @@
         "unknown": "La lectura no recibió esta relación. Puede existir en el origen.",
         "partial": "La lectura solo contiene algunos de estos enlaces. El origen puede tener más."
       }
+    },
+    "assess": {
+      "usage": "lifecycle-assess requiere un archivo de captura y solo admite --profile, --feature, --plan-item o --plan-file, --language, --json y --output.",
+      "planBoth": "Indica --plan-item o --plan-file, no ambos.",
+      "planNeedsFeature": "--plan-item y --plan-file necesitan --feature: un plan es de una sola feature.",
+      "unknownFeature": "Feature desconocida: {{feature}}. Features de esta captura: {{list}}",
+      "unknownPlanItem": "Elemento de plan desconocido: {{item}}. Nombra un elemento de la captura por su ID o su clave.",
+      "noMembers": "El perfil elige {{feature}} como feature sin elementos, y no encabeza ninguna feature por defecto. Enumera sus elementos en el perfil.",
+      "profileUnreadable": "No se pudo leer el perfil como un archivo normal de 1 MB como máximo.",
+      "planUnreadable": "No se pudo leer el archivo del plan como un archivo UTF-8 normal de 1 MB como máximo.",
+      "written": "Escrito {{path}}. Este archivo contiene texto privado de elementos del proveedor: guárdalo donde solo lo lean las personas adecuadas.",
+      "title": "evaluación privada de una captura de {{provider}}, ámbito {{scope}}",
+      "features_one": "{{count}} feature. No hay una nota del conjunto de la captura.",
+      "features_other": "{{count}} features, cada una con su resultado. No hay una nota del conjunto de la captura.",
+      "noFeatures": "Esta captura no tiene elementos que se puedan evaluar.",
+      "feature": "Feature {{name}}",
+      "items": "Elementos: {{items}}",
+      "plan": "Plan: {{plan}}",
+      "findings_one": "{{count}} hallazgo",
+      "findings_other": "{{count}} hallazgos",
+      "more_one": "{{count}} hallazgo más: exporta el informe con --output.",
+      "more_other": "{{count}} hallazgos más: exporta el informe con --output."
     }
   },
   "ui": {

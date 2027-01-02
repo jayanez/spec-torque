@@ -7,6 +7,9 @@ import { lifecycleReviewText, reviewLifecycleItem } from './core/lifecycle-revie
 import { inspectLifecycle, lifecycleInspectionText, lifecycleRebindText } from './core/lifecycle-inspection.js';
 import { profileFileStates } from './node/lifecycle-profile-files.js';
 import { isLifecycleView } from './core/lifecycle-status.js';
+import { assessLifecycle } from './core/lifecycle-assessment.js';
+import { assessmentChoices, LifecycleChoiceError } from './core/lifecycle-defaults.js';
+import { lifecycleRecord, lifecycleReports, lifecycleSummary } from './core/lifecycle-report.js';
 import { readLifecycleFile, readSourceSnapshot } from './node/lifecycle-snapshot.js';
 import { t } from './core/i18n.js';
 import { realpath } from 'node:fs/promises';
@@ -37,19 +40,19 @@ import { isPlanningView, type Language } from './core/types.js';
 /** Text reports are localized. JSON output uses stable keys and values. */
 function reportLanguage(value: string | undefined, command: string): Language {
   if (value === undefined) return 'en';
-  if ((command === 'report' || command === 'lifecycle-snapshot' || command === 'lifecycle-read' || command === 'lifecycle-rebind' || isPlanningView(command)) && (value === 'en' || value === 'es')) return value;
+  if ((command === 'report' || command === 'lifecycle-snapshot' || command === 'lifecycle-read' || command === 'lifecycle-rebind' || command === 'lifecycle-assess' || isPlanningView(command)) && (value === 'en' || value === 'es')) return value;
   if (command === 'lifecycle-snapshot') throw new Error('--language takes en or es with lifecycle-snapshot.');
   throw new Error('--language takes en or es, and only with report, status, roadmap or impact.');
 }
 /** The language of the command, for an error that has a message in both. */
 let language: Language = 'en';
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { recover: { type: 'boolean' }, 'account-id': { type: 'boolean' }, 'select-operation': { type: 'string', multiple: true }, 'plan-for': { type: 'string' }, 'first-binding': { type: 'boolean' }, 'retire-item': { type: 'string' }, 'retire-field': { type: 'string' }, tenant: { type: 'string' }, project: { type: 'string' }, ids: { type: 'string' }, area: { type: 'string' }, 'criteria-field': { type: 'string' }, 'review-fields': { type: 'boolean' }, view: { type: 'string' }, profile: { type: 'string' }, 'base-snapshot': { type: 'string' }, item: { type: 'string' }, issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, embedded: { type: 'boolean' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { recover: { type: 'boolean' }, 'account-id': { type: 'boolean' }, 'select-operation': { type: 'string', multiple: true }, 'plan-for': { type: 'string' }, 'first-binding': { type: 'boolean' }, 'retire-item': { type: 'string' }, 'retire-field': { type: 'string' }, tenant: { type: 'string' }, project: { type: 'string' }, ids: { type: 'string' }, area: { type: 'string' }, 'criteria-field': { type: 'string' }, 'review-fields': { type: 'boolean' }, view: { type: 'string' }, profile: { type: 'string' }, 'base-snapshot': { type: 'string' }, item: { type: 'string' }, issues: { type: 'boolean' }, json: { type: 'boolean' }, min: { type: 'string' }, root: { type: 'string' }, port: { type: 'string' }, embedded: { type: 'boolean' }, output: { type: 'string' }, answers: { type: 'string' }, proposal: { type: 'string' }, line: { type: 'string' }, replacement: { type: 'string' }, reason: { type: 'string' }, feature: { type: 'string' }, 'plan-item': { type: 'string' }, 'plan-file': { type: 'string' }, path: { type: 'string', multiple: true }, changed: { type: 'boolean' }, base: { type: 'string' }, 'expect-hash': { type: 'string' }, apply: { type: 'boolean' }, 'fail-on-open': { type: 'boolean' }, 'require-complete': { type: 'boolean' }, language: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
   const [command = 'help', explicitSource] = positionals;
   if (values.issues && !isPlanningView(command)) throw Error('--issues is only available for planning reports.');
   if (command !== 'lifecycle-snapshot' && command !== 'lifecycle-reconcile' && command !== 'lifecycle-rebind' &&
-      (values.item !== undefined || (values.profile !== undefined && command !== 'lifecycle-read') || values['base-snapshot'] !== undefined || values['review-fields'] || values.view !== undefined))
-    throw Error('--item, --review-fields and --view require lifecycle-snapshot; --base-snapshot requires lifecycle-snapshot or lifecycle-reconcile; --profile requires lifecycle-read, lifecycle-snapshot, lifecycle-reconcile or lifecycle-rebind.');
+      (values.item !== undefined || (values.profile !== undefined && command !== 'lifecycle-read' && command !== 'lifecycle-assess') || values['base-snapshot'] !== undefined || values['review-fields'] || values.view !== undefined))
+    throw Error('--item, --review-fields and --view require lifecycle-snapshot; --base-snapshot requires lifecycle-snapshot or lifecycle-reconcile; --profile requires lifecycle-read, lifecycle-assess, lifecycle-snapshot, lifecycle-reconcile or lifecycle-rebind.');
   const reconciliationOptions = ['recover', 'select-operation', 'plan-for', 'first-binding', 'retire-item', 'retire-field'];
   if (command !== 'lifecycle-reconcile' && Object.keys(values).some(option => reconciliationOptions.includes(option))) {
     throw new Error('Reconciliation options require lifecycle-reconcile.');
@@ -60,9 +63,11 @@ async function main() {
     throw new Error('Lifecycle provider options require lifecycle-read.');
   }
   if (values['account-id'] && command !== 'lifecycle-read') throw new Error('--account-id requires lifecycle-read.');
+  if (command !== 'lifecycle-assess' && (values['plan-item'] !== undefined || values['plan-file'] !== undefined))
+    throw new Error('--plan-item and --plan-file require lifecycle-assess.');
   language = reportLanguage(values.language, command);
   const source = explicitSource ?? '.';
-  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-read azure-devops|jira-cloud --tenant name --project id --ids id,id [--area path | --criteria-field id] [--profile file] [--language en|es] [--account-id]\n      Azure DevOps needs --area. For Jira Cloud --criteria-field is optional: without it the specification is the description.\n  spectorque lifecycle-read github-projects --tenant owner --project number [--profile file] [--language en|es]\n      --profile reads the work item types that the profile maps (types, contract 1.1). It writes nothing.\n  spectorque lifecycle-round-trip raise|restore <baseline.json> <keys.csv> <new-output-dir> [observed.json]\n  spectorque lifecycle-reconcile <local.json> <external.json> --profile file (--base-snapshot file | --first-binding) [--retire-item id --retire-field id] [--plan-for account-id [--select-operation id ...]] [--apply|--recover with provider arguments]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--review-fields] [--view status|roadmap] [--root folder] [--language en|es] [--json]\n  spectorque lifecycle-rebind <file> --profile file [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nlifecycle-reconcile --apply exits 2 when the batch is cancelled or a selected change is not verified; --recover exits 2 when a selected change is not verified.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
+  if (values.help || command === 'help') { console.log(`SpecTorque ${PRODUCT_VERSION}\n\n  spectorque serve [--root .] [--port 4317] [--feature id | --changed [--base rev]]\n  spectorque status|roadmap [folder] [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque impact [folder] --base rev [--issues] [--feature id | --path prefix | --changed] [--language en|es] [--json]\n  spectorque lifecycle-read azure-devops|jira-cloud --tenant name --project id --ids id,id [--area path | --criteria-field id] [--profile file] [--language en|es] [--account-id]\n      Azure DevOps needs --area. For Jira Cloud --criteria-field is optional: without it the specification is the description.\n  spectorque lifecycle-read github-projects --tenant owner --project number [--profile file] [--language en|es]\n      --profile reads the work item types that the profile maps (types, contract 1.1). It writes nothing.\n  spectorque lifecycle-round-trip raise|restore <baseline.json> <keys.csv> <new-output-dir> [observed.json]\n  spectorque lifecycle-reconcile <local.json> <external.json> --profile file (--base-snapshot file | --first-binding) [--retire-item id --retire-field id] [--plan-for account-id [--select-operation id ...]] [--apply|--recover with provider arguments]\n  spectorque lifecycle-snapshot <file> [--item id] [--profile file] [--base-snapshot file] [--review-fields] [--view status|roadmap] [--root folder] [--language en|es] [--json]\n  spectorque lifecycle-assess <capture> [--profile file] [--feature id] [--plan-item id | --plan-file path] [--language en|es] [--json] [--output file]\n      One result per feature, without a total of the capture. It reads local files only; --output is the only write, and the file holds private text.\n  spectorque lifecycle-rebind <file> --profile file [--language en|es] [--json]\n  spectorque features [folder] [--changed [--base rev]] [--json]\n  spectorque discover [folder] [--json]\n  spectorque analyze [file|folder|owner/repo] [--feature id | --path prefix... | --changed [--base rev]] [--json] [--min N] [--fail-on-open] [--require-complete]\n  spectorque report [folder] [--language en|es] [--output report.md]\n  spectorque credit [folder] [--feature id | --path prefix... | --changed [--base rev]] [--json]\n  spectorque badge [folder] [--output badge.svg]\n  spectorque changes [folder] --base rev [--feature id | --path prefix...] [--json] [--output file]\n  spectorque create --answers answers.json [--root .] [--feature id] [--apply]\n  spectorque refine file.md --line N --replacement 'text' [--expect-hash sha256] [--apply]\n  spectorque mcp\n\nWithout a folder, the workspace is the git work tree of the current directory, focused on it when it is a subfolder.\nAnalysis is heuristic. Scores are not correctness guarantees. Writes require --apply.\nstatus, roadmap and impact exit 2 when no report can be produced; analyze exits 2 below --min or with --fail-on-open or --require-complete.\nlifecycle-reconcile --apply exits 2 when the batch is cancelled or a selected change is not verified; --recover exits 2 when a selected change is not verified.\nScores are out of 30, but most practices stop at partial: the highest reachable total for a full scope is ${reachableTotal()}. Choose --min at or below it.`); return; }
   if (command === 'lifecycle-round-trip') {
     if (Object.keys(values).length) throw new Error('lifecycle-round-trip accepts positional arguments only.');
     await prepareLifecycleRoundTrip(positionals.slice(1));
@@ -152,6 +157,31 @@ async function main() {
     }
     process.stdout.write(values['account-id'] ? snapshotJson({ accountId: (await connectLifecycleUpdates(request)).accountId }, 2) + '\n'
       : snapshotFile(await readLifecycleProvider(request, undefined, undefined, onLimit)));
+    return;
+  }
+  if (command === 'lifecycle-assess') {
+    const allowed = new Set(['profile', 'feature', 'plan-item', 'plan-file', 'language', 'json', 'output']);
+    if (!explicitSource || positionals.length !== 2 ||
+        Object.entries(values).some(([option, value]) => !allowed.has(option) || value === '')) {
+      throw new Error(t(language, 'lifecycle.assess.usage'));
+    }
+    const planItem = values['plan-item'], planPath = values['plan-file'];
+    if (planItem !== undefined && planPath !== undefined) throw new Error(t(language, 'lifecycle.assess.planBoth'));
+    if ((planItem !== undefined || planPath !== undefined) && values.feature === undefined) throw new Error(t(language, 'lifecycle.assess.planNeedsFeature'));
+    const snapshot = await readSourceSnapshot(resolve(explicitSource));
+    const profile = values.profile === undefined ? undefined : await readLifecycleFile(resolve(values.profile)).then(parseSourceProfile, () => {
+      throw new Error(t(language, 'lifecycle.assess.profileUnreadable'));
+    });
+    const planFile = planPath === undefined ? undefined : { path: planPath, content: await readLifecycleFile(resolve(planPath)).catch(() => {
+      throw new Error(t(language, 'lifecycle.assess.planUnreadable'));
+    }) };
+    const choices = assessmentChoices(snapshot, { profile, feature: values.feature, planItem, planFile });
+    const results = await assessLifecycle(snapshot, choices.profile, choices.features);
+    const output = values.json ? snapshotJson(lifecycleRecord(snapshot, results), 2)
+      : values.output !== undefined && results.length ? lifecycleReports(results, language) : lifecycleSummary(snapshot, results, language);
+    if (values.output === undefined) { console.log(output); return; }
+    await writeFile(resolve(values.output), output, { flag: 'wx' });
+    console.error(t(language, 'lifecycle.assess.written', { path: snapshotJson(values.output) }));
     return;
   }
   if (command === 'lifecycle-rebind') {
@@ -364,5 +394,5 @@ async function readFileTarget(full: string, local: { root: string; path: string 
   console.error(`${isFrameworkTemplate(local.path) ? notAnalyzedReason(local.path) : await noDocumentReason(index, local.path)} It is read alone, as explicit input.`);
   return { name: index.name, artifacts: [classifyArtifact(local.path, await readFile(full, 'utf8'), index)], ...index.decisions ? { decisions: index.decisions } : {} };
 }
-main().catch(error => { console.error(error instanceof LifecycleSnapshotError || error instanceof LifecycleProfileError
-  ? t(language, error.messageKey) : error instanceof Error ? error.message : 'Operation failed.'); process.exitCode ||= 1; });
+main().catch(error => { console.error(error instanceof LifecycleChoiceError ? t(language, error.messageKey, error.params)
+  : error instanceof LifecycleSnapshotError || error instanceof LifecycleProfileError ? t(language, error.messageKey) : error instanceof Error ? error.message : 'Operation failed.'); process.exitCode ||= 1; });

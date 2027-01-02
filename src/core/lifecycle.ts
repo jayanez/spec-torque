@@ -364,7 +364,7 @@ const unreadReasonKeys = {
   limit: 'lifecycle.notRead.reason.limit',
 } as const satisfies Record<NonNullable<SourceSnapshotV1['unread']>[number]['reason'], MessageKey>;
 
-function unreadText({ reason, type, count, itemIds, keys }: NonNullable<SourceSnapshotV1['unread']>[number], language: Language): string {
+export function unreadText({ reason, type, count, itemIds, keys }: NonNullable<SourceSnapshotV1['unread']>[number], language: Language): string {
   const amount = count !== undefined ? t(language, 'lifecycle.notRead.items', { count })
     : itemIds.length ? t(language, 'lifecycle.notRead.atLeast', { count: itemIds.length })
       : t(language, 'lifecycle.notRead.unknownCount');

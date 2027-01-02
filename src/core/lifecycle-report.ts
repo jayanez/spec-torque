@@ -2,13 +2,14 @@
 // one group, which practices look for the form of a file, and the private report.
 import { label, render, t, type MessageKey } from './i18n.js';
 import { evidenceOrigin, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
-import { PROJECT_FIELDS_FIELD, snapshotJson, visibleControls } from './lifecycle.js';
+import { PROJECT_FIELDS_FIELD, snapshotJson, unreadText, visibleControls, type SourceSnapshotV1 } from './lifecycle.js';
 import type { ProjectedDocument } from './lifecycle-projection.js';
 import { DESCRIPTION, REPRO_STEPS } from './lifecycle-provider.js';
 import { notEvaluatedList } from './lifecycle-review.js';
-import { presentation } from './presentation.js';
+import { presentation, titleLine } from './presentation.js';
 import { reportParts, reportText } from './report.js';
 import type { Evidence, Finding, Language } from './types.js';
+import { PRODUCT_VERSION } from '../version.js';
 
 /** The practices that look for what a backlog says in another way: headings, an ID on each line, a declared template, links
  *  to `.md` files, `- [ ]` tasks and IDs cited in tasks. They are scored as in a local file, and carry a label. */
@@ -121,32 +122,48 @@ function code(text: string): string {
 }
 
 /**
+ * How a passage and a finding of a result are told. `item` writes what people call an item, and `show` any other provider
+ * text. A passage is cited by its item, field, revision and original position, never by the address that only this
+ * process knows.
+ */
+function citations(result: LifecycleAssessment, language: Language, show: (text: string) => string) {
+  const names = namesOf(result);
+  const item = (id: string) => show(names.get(id) ?? id);
+  const position = (path: string, line: number) => {
+    const origin = evidenceOrigin(result, { path, line });
+    if (!origin) return `${show(path)}:${line}`;
+    const { itemId, fieldId, revision, pointer, firstLine, lastLine } = origin;
+    return [item(itemId), show(fieldId), show(revision.value),
+      pointer !== undefined ? show(pointer) : firstLine === lastLine ? firstLine : `${firstLine}–${lastLine}`].join(' · ');
+  };
+  const view = presentation(language);
+  // A finding that names another line names it by its item.
+  const message = (finding: Finding, part: 'message' | 'suggestion') => {
+    const { path, line } = finding.params;
+    if (typeof path !== 'string') return part === 'message' ? view.findingText(finding) : view.findingSuggestion(finding);
+    const origin = evidenceOrigin(result, { path, line: Number(line) });
+    return render(language, `finding.${finding.code}.${part}`, { ...finding.params, path: origin ? item(origin.itemId) : show(path), line: origin?.firstLine ?? line });
+  };
+  return { item, position, message, view };
+}
+
+/** The score, and that the assessment is incomplete when it has a total and something is still missing. */
+function scoreLines(score: string, result: LifecycleAssessment, incomplete: readonly string[], language: Language) {
+  return result.assessment.summary.score !== null && incomplete.length ? [score, '', t(language, 'lifecycle.assessment.totalIncomplete')] : [score];
+}
+
+/**
  * The report of one feature in Markdown, for a person to export on purpose: it holds the text of private items, and says
  * so first. Each passage is cited by its item, field, revision and original position.
  */
 export function lifecycleReport(result: LifecycleAssessment, language: Language): string {
   const { assessment, identity, documents } = result;
-  const names = namesOf(result);
-  const item = (id: string) => code(names.get(id) ?? id);
-  const position = (path: string, line: number) => {
-    const origin = evidenceOrigin(result, { path, line });
-    if (!origin) return `${code(path)}:${line}`;
-    const { itemId, fieldId, revision, pointer, firstLine, lastLine } = origin;
-    return [item(itemId), code(fieldId), code(revision.value),
-      pointer !== undefined ? code(pointer) : firstLine === lastLine ? firstLine : `${firstLine}–${lastLine}`].join(' · ');
-  };
-  const view = presentation(language);
+  const { item, position, message, view } = citations(result, language, code);
   const parts = reportParts(assessment, language, {
     at: evidence => evidence ? position(evidence.path, evidence.line) : '',
     text: code,
     note: id => FILE_FORM_PRACTICES.has(id) ? t(language, 'lifecycle.assessment.fileForm') : undefined,
-    // A finding that names another line names it by the address that only this process knows.
-    message: (finding, part) => {
-      const { path, line } = finding.params;
-      if (typeof path !== 'string') return part === 'message' ? view.findingText(finding) : view.findingSuggestion(finding);
-      const origin = evidenceOrigin(result, { path, line: Number(line) });
-      return render(language, `finding.${finding.code}.${part}`, { ...finding.params, path: origin ? item(origin.itemId) : code(path), line: origin?.firstLine ?? line });
-    },
+    message,
   });
   const { plan, source } = identity;
   const gaps = assessmentGaps(result, language, code);
@@ -163,7 +180,7 @@ export function lifecycleReport(result: LifecycleAssessment, language: Language)
     t(language, 'lifecycle.assessment.captured', { at: result.captured.at, revision: code(result.captured.revision.value) }),
     t(language, 'lifecycle.assessment.plan', { plan: plan === null ? t(language, 'lifecycle.assessment.planNone') : plan.from === 'item' ? item(plan.itemId) : code(plan.path) }), '',
     ...parts.identity, '',
-    parts.score, '',
+    ...scoreLines(parts.score, result, gaps.incomplete, language), '',
     ...notChecked ? [t(language, 'lifecycle.assessment.notChecked', { list: notChecked }), ''] : [],
     parts.disclaimer, '',
     ...section(t(language, 'lifecycle.assessment.incomplete'), list(gaps.incomplete)),
@@ -182,4 +199,70 @@ export function lifecycleReport(result: LifecycleAssessment, language: Language)
       '- ' + t(language, 'lifecycle.assessment.withheld', { count, practice: finding.split('.', 2).join('.') })), '',
     ...parts.decisions, '',
   ]);
+}
+
+/** How many findings the summary shows, as the summary of local files does. */
+const SHOWN_FINDINGS = 12;
+
+/** One feature for a terminal: its score, what is missing or was not read, and its first findings. */
+function featureSummary(result: LifecycleAssessment, language: Language): string[] {
+  const oneLine = (text: string) => visibleControls(text).replace(/\s+/g, ' ');
+  const { item, position, message, view } = citations(result, language, oneLine);
+  const { plan } = result.identity;
+  const gaps = assessmentGaps(result, language);
+  const { withoutIds, others } = groupFindings(result);
+  const notChecked = notEvaluatedList(result.notEvaluated, language);
+  const title = result.documents.find(document => document.itemId === result.itemId)?.display.title;
+  const section = (heading: string, lines: string[]) => lines.length ? [heading, ...lines.map(line => '- ' + line)] : [];
+  const findings = [
+    ...withoutIds.map(group => `I1.2 ${t(language, 'lifecycle.assessment.withoutIds', { count: group.findings.length, key: item(group.item.itemId) })}`),
+    ...others.map(finding => oneLine(`${finding.practiceId} ${message(finding, 'message')} (${position(finding.evidence[0].path, finding.evidence[0].line)})`)),
+  ];
+  return [
+    t(language, 'lifecycle.assess.feature', { name: [item(result.itemId), ...title === undefined ? [] : [snapshotJson(title)]].join(' · ') }),
+    ...scoreLines(reportParts(result.assessment, language).score, result, gaps.incomplete, language).filter(Boolean),
+    ...view.dimensionLines(result.assessment),
+    t(language, 'lifecycle.assess.items', { items: result.documents.map(document => item(document.itemId)).join(', ') }),
+    t(language, 'lifecycle.assess.plan', { plan: plan === null ? t(language, 'lifecycle.assessment.planNone') : plan.from === 'item' ? item(plan.itemId) : oneLine(plan.path) }),
+    ...section(t(language, 'lifecycle.assessment.incomplete'), gaps.incomplete),
+    ...section(t(language, 'lifecycle.assessment.listed'), gaps.listed),
+    ...notChecked ? [t(language, 'lifecycle.assessment.notChecked', { list: notChecked })] : [],
+    ...section(t(language, 'lifecycle.assess.findings', { count: findings.length }), findings.slice(0, SHOWN_FINDINGS)),
+    ...findings.length > SHOWN_FINDINGS ? [t(language, 'lifecycle.assess.more', { count: findings.length - SHOWN_FINDINGS })] : [],
+  ];
+}
+
+/** The results of a capture for a terminal, one per feature and no total of the capture. Without features, what was not
+ *  read is still named. */
+export function lifecycleSummary(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], language: Language): string {
+  const head = [titleLine(PRODUCT_VERSION, t(language, 'lifecycle.assess.title', { provider: snapshot.source.provider, scope: snapshotJson(snapshot.scope) })),
+    t(language, 'lifecycle.assessment.captured', { at: snapshot.capturedAt, revision: snapshotJson(snapshot.revision.value) }).slice(2)];
+  if (!results.length) return [...head, t(language, 'lifecycle.assess.noFeatures'), ...(snapshot.unread ?? []).map(entry => unreadText(entry, language))].join('\n');
+  return [...head, t(language, 'lifecycle.assess.features', { count: results.length }),
+    ...results.flatMap(result => ['', ...featureSummary(result, language)]), '', presentation(language).barLegend].join('\n');
+}
+
+/** The Markdown reports of several features, one after another. */
+export const lifecycleReports = (results: readonly LifecycleAssessment[], language: Language) =>
+  results.map(result => lifecycleReport(result, language)).join('\n');
+
+/**
+ * The results of a capture as data, in English as the assessment is. It holds the text of provider items, and says so.
+ * There is no total of the capture. What was not read carries the names that people use for it.
+ */
+export function lifecycleRecord(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[]) {
+  const { provider, origin, projectId } = snapshot.source;
+  return {
+    schemaVersion: '1.0' as const, containsPrivateText: true as const,
+    source: { provider, origin, projectId }, scope: snapshot.scope, captured: { at: snapshot.capturedAt, revision: snapshot.revision },
+    features: results.map(result => {
+      const names = namesOf(result);
+      const { unreadKeys: _, unread, ...rest } = result;
+      return {
+        ...rest, key: names.get(result.itemId) ?? result.itemId,
+        unread: unread.map(entry => ({ ...entry, names: entry.itemIds.map(id => names.get(id) ?? id) })),
+        gaps: assessmentGaps(result, 'en'),
+      };
+    }),
+  };
 }

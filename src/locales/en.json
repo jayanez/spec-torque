@@ -55,7 +55,8 @@
       "withoutIds_one": "{{count}} line without an ID. The item has a stable ID: {{key}}.",
       "withoutIds_other": "{{count}} lines without an ID. The item has a stable ID: {{key}}.",
       "withheld_one": "{{count}} finding of {{practice}} is not shown: text that was not read could contradict it.",
-      "withheld_other": "{{count}} findings of {{practice}} are not shown: text that was not read could contradict them."
+      "withheld_other": "{{count}} findings of {{practice}} are not shown: text that was not read could contradict them.",
+      "totalIncomplete": "The total does not include text that was not read, which cannot move it: this assessment is incomplete."
     },
     "reconcile": {
       "forbidden": "No access: a capture records no permission to read it. Restore access and capture again.",
@@ -567,6 +568,28 @@
         "unknown": "The read did not receive this relation. It may exist at the source.",
         "partial": "Only some of these links were read. The source may have more."
       }
+    },
+    "assess": {
+      "usage": "lifecycle-assess requires a capture file, and takes only --profile, --feature, --plan-item or --plan-file, --language, --json and --output.",
+      "planBoth": "Give --plan-item or --plan-file, not both.",
+      "planNeedsFeature": "--plan-item and --plan-file need --feature: a plan belongs to one feature.",
+      "unknownFeature": "Unknown feature: {{feature}}. Features of this capture: {{list}}",
+      "unknownPlanItem": "Unknown plan item: {{item}}. Name an item of the capture by its ID or key.",
+      "noMembers": "The profile chooses {{feature}} as a feature without items, and it heads no default feature. List its items in the profile.",
+      "profileUnreadable": "Could not read the profile as a regular file of at most 1 MB.",
+      "planUnreadable": "Could not read the plan file as a regular UTF-8 file of at most 1 MB.",
+      "written": "Wrote {{path}}. This file contains private text of provider items: store it where only the right people can read it.",
+      "title": "private assessment of a {{provider}} capture, scope {{scope}}",
+      "features_one": "{{count}} feature. There is no total for the capture.",
+      "features_other": "{{count}} features, each with its own result. There is no total for the capture.",
+      "noFeatures": "This capture has no items that can be assessed.",
+      "feature": "Feature {{name}}",
+      "items": "Items: {{items}}",
+      "plan": "Plan: {{plan}}",
+      "findings_one": "{{count}} finding",
+      "findings_other": "{{count}} findings",
+      "more_one": "{{count}} more finding: export the report with --output.",
+      "more_other": "{{count}} more findings: export the report with --output."
     }
   },
   "ui": {

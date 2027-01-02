@@ -2,8 +2,9 @@
 // built in memory from the capture alone and never stored.
 import { byCodePoint } from './artifacts.js';
 import type { FeatureChoice } from './lifecycle-assessment.js';
-import { ineligibleCard, linksOf, parentOf, undisclosedCard, unreadOf, type SourceSnapshotV1 } from './lifecycle.js';
-import type { SourceProfileV1 } from './lifecycle-profile.js';
+import type { MessageKey, Params } from './i18n.js';
+import { ineligibleCard, linksOf, parentOf, snapshotJson, undisclosedCard, unreadOf, type SourceSnapshotV1 } from './lifecycle.js';
+import { requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
 import { DESCRIPTION } from './lifecycle-provider.js';
 
 /** The acceptance criteria of a provider: the field of Azure Boards, or the one that a person named in Jira. A GitHub issue
@@ -108,4 +109,65 @@ export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
       parentOf(item).coverage !== 'absent';
     return { id, ...members.size && { items: [...members] }, ...mayHoldMore && { unplaced }, ...parentUnknown && { parentUnknown } };
   });
+}
+
+/** What a person asks to assess, in any surface. `feature` and `planItem` name an item by its ID or by its key. A plan
+ *  file is read by the host, which gives its content. */
+export interface AssessmentRequest {
+  profile?: SourceProfileV1;
+  feature?: string;
+  planItem?: string;
+  planFile?: { path: string; content: string };
+}
+
+/** A request that names nothing of the capture. The message is localized by the surface. */
+export class LifecycleChoiceError extends Error {
+  constructor(readonly messageKey: MessageKey, readonly params: Params) { super(messageKey); }
+}
+
+/**
+ * The fields to read and the features to assess. The features that the profile chooses come before the default ones. A
+ * feature whose items nobody chose is the default one as a whole: its `unplaced` list and an unknown parent stay, as
+ * without them an incomplete result would look complete. A plan is asked for one feature, so it needs `feature`.
+ */
+export function assessmentChoices(snapshot: SourceSnapshotV1, { profile, feature, planItem, planFile }: AssessmentRequest = {}):
+  { profile: SourceProfileV1; features: FeatureChoice[] } {
+  if (profile) requireMatchingSource(snapshot, profile);
+  const keys = new Map([...(unreadOf(snapshot) ?? []).flatMap(entry => entry.keys ?? []).map(({ id, key }) => [id, key] as const),
+    ...snapshot.items.flatMap(item => item.key === undefined ? [] : [[item.id, item.key] as const])]);
+  const known = new Set([...snapshot.items.map(item => item.id), ...(unreadOf(snapshot) ?? []).flatMap(entry => entry.itemIds)]);
+  /** The ID that a name stands for: itself, or the only candidate with that key. */
+  const idOf = (name: string, candidates: readonly string[]) => {
+    if (candidates.includes(name)) return name;
+    const [id, ...more] = candidates.filter(candidate => keys.get(candidate) === name);
+    return more.length ? undefined : id;
+  };
+
+  const defaults = new Map(defaultFeatures(snapshot).map(choice => [choice.id, choice]));
+  const chosen = new Map((profile?.features ?? []).map(({ id, items, plan }): [string, FeatureChoice] => {
+    if (items) return [id, { id, items, ...plan && { plan } }];
+    const whole = defaults.get(id);
+    // One that the capture holds and that heads no default feature has members that nobody said.
+    if (!whole && snapshot.items.some(item => item.id === id))
+      throw new LifecycleChoiceError('lifecycle.assess.noMembers', { feature: snapshotJson(keys.get(id) ?? id) });
+    return [id, { ...whole ?? { id }, ...plan && { plan } }];
+  }));
+  const selected = chosen.size ? chosen : defaults;
+
+  let features = [...selected.values()];
+  if (feature !== undefined) {
+    const all = new Map([...defaults, ...chosen]);
+    const id = idOf(feature, [...selected.keys()]) ?? idOf(feature, [...all.keys()]);
+    if (id === undefined) throw new LifecycleChoiceError('lifecycle.assess.unknownFeature',
+      { feature: snapshotJson(feature), list: [...selected.keys()].map(other => snapshotJson(keys.get(other) ?? other)).join(', ') });
+    let choice = all.get(id)!;
+    if (planFile) choice = { ...choice, plan: { from: 'repository', ...planFile } };
+    if (planItem !== undefined) {
+      const itemId = idOf(planItem, [...known]);
+      if (itemId === undefined) throw new LifecycleChoiceError('lifecycle.assess.unknownPlanItem', { item: snapshotJson(planItem) });
+      choice = { ...choice, plan: { from: 'item', itemId } };
+    }
+    features = [choice];
+  }
+  return { profile: profile ?? defaultProfile(snapshot), features };
 }
