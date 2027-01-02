@@ -104,7 +104,7 @@ const notEvaluatedKeys = {
   quotes: 'lifecycle.not-evaluated.quotes', codeBlocks: 'lifecycle.not-evaluated.code-blocks', headings: 'lifecycle.not-evaluated.headings',
 } as const;
 /** "2 quotes, 1 code block", or nothing when no text was left out or the count is unknown. */
-function notEvaluatedList(counts: NotEvaluated | undefined, language: Language): string {
+export function notEvaluatedList(counts: NotEvaluated | undefined, language: Language): string {
   return (['quotes', 'codeBlocks', 'headings'] as const).flatMap(kind => {
     const count = counts?.[kind];
     return count ? [t(language, notEvaluatedKeys[kind], { count })] : [];

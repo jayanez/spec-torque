@@ -340,12 +340,12 @@ export function inspectSourceSnapshot(snapshot: SourceSnapshotV1, itemId?: strin
   return { ...metadata, items: [selected] };
 }
 
+/** Text with its terminal and directional controls escaped. */
+export const visibleControls = (text: string) => text.replace(/[\p{Cc}\p{Cf}]/gu, char =>
+  /[\n\r\t]/.test(char) ? char : char.split('').map(unit =>
+    '\\u' + unit.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
 /** Preserve JSON values while escaping terminal and directional controls in imported text. */
-export function snapshotJson(value: unknown, indent?: number): string {
-  return JSON.stringify(value, null, indent).replace(/[\p{Cc}\p{Cf}]/gu, char =>
-    /[\n\r\t]/.test(char) ? char : char.split('').map(unit =>
-      '\\u' + unit.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
-}
+export const snapshotJson = (value: unknown, indent?: number): string => visibleControls(JSON.stringify(value, null, indent));
 
 /** A capture as a file that can be read back: indented while it fits in a snapshot, and otherwise as it was measured. */
 export function snapshotFile(snapshot: SourceSnapshotV1): string {
