@@ -309,7 +309,11 @@ test('an unread entry can give the key of its items, each once', async () => {
   const entry = (keys: unknown) => { next.unread = [{ reason: 'type-not-mapped', count: 2, itemIds: ['901', '902'], keys }]; return next; };
   const good = [{ id: '901', key: 'LAB-901' }];
   assert.deepEqual(parse(entry(good)).unread![0].keys, good);
-  for (const bad of [[], [{ id: '904', key: 'LAB-904' }], [good[0], good[0]], [{ id: '901' }]]) assert.throws(() => parse(entry(bad)), JSON.stringify(bad));
+  for (const bad of [[], [{ id: '904', key: 'LAB-904' }], [good[0], good[0]], [{ id: '901' }],
+    // An issue has one key, and two never share it.
+    [good[0], { id: '902', key: 'LAB-901' }]]) assert.throws(() => parse(entry(bad)), JSON.stringify(bad));
+  next.unread = [{ reason: 'type-not-mapped', itemIds: ['901'], keys: good }, { reason: 'outside-scope', itemIds: ['902'], keys: [{ id: '902', key: 'LAB-901' }] }];
+  assert.throws(() => parse(next));
 });
 
 test('an unread entry places its items once each, and a file without parents reads as before', async () => {
