@@ -147,8 +147,8 @@ for (const [name, dependencies, coverage] of [
     // The capture names the cause, and says nothing about dependencies that GitHub counted as none.
     assert.deepEqual(capture.items[0].fields.filter(field => field.id === 'dependencies'),
       coverage === 'observed' ? [] : [{ id: 'dependencies', coverage: 'unknown' }]);
-    // Its own text was read either way: what is missing is additional data.
-    assert.equal(itemReading(capture.items[0]), coverage === 'observed' ? 'read' : 'extra');
+    // Its own text was read either way: what is missing is a relation, which is named.
+    assert.equal(itemReading(capture.items[0]), coverage === 'observed' ? 'read' : 'relations');
     assert.match(query, /issueDependenciesSummary \{ totalBlockedBy( totalBlocking)? \}/);
   });
 }

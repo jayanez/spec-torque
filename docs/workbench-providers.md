@@ -37,7 +37,24 @@ does not accept them. What was checked with real accounts is in
    **Reload list** asks the provider again and keeps your selection. A
    personal GitHub Project is read whole.
 5. Choose **Read and open in Analyze**. Inspect the provenance summary or select
-   an item to see its captured fields, revision and coverage.
+   an item to see its captured fields. A field with no mark was read; a warning
+   and a short text mark one that was not received, is not supported, that the
+   account may not see, or whose format is not proven. **Empty** and **Not part
+   of this type** are not failures. Select a field name, or rest the pointer on
+   it, to see its identifier and the reason of a warning. No identifier is shown
+   in the line: two fields with one label are told apart by where they come from
+   or by a number, and items outside the capture are numbered. In the provenance, the scope holds
+   the project identifier and the capture date holds the revision,
+   and a card without a key shows its type, which holds its identifier.
+   **Evidence as text** lists everything. Above the fields, one line of the item
+   says which relations (dependencies, parent, other links) were not read or were
+   read in part. A gap that every item of the capture has alike is said once, in
+   the summary under **What is missing**. When an item
+   is partial because its dependencies or its parent were not read, it carries no
+   other note about additional data and the summary does not count it. Other
+   links never make an item partial, so they do not remove that note. A title
+   that was not read is not shown as missing. A scope without a readable name is
+   called by its provider, for example **Jira project**.
 6. The source card at the top of the left panel shows the scope, coverage,
    account and time left. **Refresh** takes a new observation. **Change** reopens
    Sources, where you can disconnect or return to the previous review. The
@@ -78,8 +95,9 @@ a read that lasts over 300 seconds, so select open cards or a smaller Project if
 holds the title, state and description of each item, and the acceptance criteria of each one that is not a task.
 Azure marks which of those texts are Markdown; acceptance criteria written in Markdown are not
 updated directly. Test Plans content is not read.
-When the format of a text cannot be proven, the item names the field and says that it is kept as
-HTML and is not updated; the summary counts those items, apart from other missing data.
+When the format of a text cannot be proven, its field is marked **Format not proven**, and its
+card says that it is kept as HTML and is not updated; the summary counts those items, apart from
+other missing data.
 For Jira the criteria field is optional in the CLI: without `--criteria-field` the
 specification is the description, and nothing says that criteria are missing. The
 Workbench form still requires it. A capture never records that field as not

@@ -423,12 +423,12 @@
         "unread": "Not read"
       },
       "field": {
-        "observed": "Read",
         "absent": "Empty",
         "unknown": "Not received",
         "unsupported": "Not supported",
         "forbidden": "No permission",
-        "not-applicable": "Not part of this type"
+        "not-applicable": "Not part of this type",
+        "format": "Format not proven"
       },
       "status": {
         "complete": "Full read",
@@ -443,11 +443,7 @@
         "selected": "{{count}} of {{total}} selected in this read"
       },
       "itemHidden": "The provider did not hand over the content of this card.",
-      "itemMissing": "Not read: {{fields}}.",
       "itemExtra": "Its text was read. Not all of its additional data is included.",
-      "itemBlank": "At the source, the description or the criteria are empty.",
-      "itemBlankBody": "At the source, the description is empty.",
-      "itemBlankCriteria": "At the source, the criteria are empty.",
       "gap": {
         "size_one": "{{count}} does not fit in {{size}} MB",
         "size_other": "{{count}} do not fit in {{size}} MB",
@@ -484,12 +480,13 @@
         "returned": "Selected items that did not arrive",
         "extra": "Additional data not included",
         "format": "Unproven text format",
-        "fieldStates": "What each label means"
+        "fieldStates": "How to read the fields"
       },
       "why": {
         "complete": "Every item and field in this scope was read.",
         "content": "The text of every item in the list was read. Other provider data is missing, and the read does not record which.",
         "contentFormat": "The text of every item in the list was read. The format of some of it could not be proven: it is kept as HTML and is not updated.",
+        "contentRelations": "The text of every item in the list was read. Some relations were not read in full: the summary or the item names them.",
         "incomplete": "Items, or part of their content, are missing. The summary says what. SpecTorque never fills in what it could not read.",
         "none": "Nothing in this scope could be read.",
         "sizeProject": "One read holds up to {{size}} MB. It includes the first cards of the Project that fit. To make room, read the open cards only, split the Project or archive the cards you do not need.",
@@ -506,8 +503,69 @@
         "extra": "Its text was read. The provider also holds other data, such as labels, milestones or hierarchy, that the read does not fully include.",
         "format": "Its text was read, but its format could not be proven: it is kept as HTML and is not updated.",
         "blank": "The field exists at the source, but it is empty. This is not a reading failure.",
-        "fieldStates": "Read: the original text is kept here. Empty: the source holds no text. Not received: the provider did not send it. Not supported: it is too long or its format cannot be read. No permission: the provider did not let this account see it. Not part of this type: items of this type do not have it.",
+        "fieldStates": "A field with no mark was read. A warning marks a value that is missing or whose format is not proven; “Empty” and “Not part of this type” are not failures. Select a field name to see its identifier and, if it has a warning, why.",
         "recorded": "The read records why. See “Evidence as text”."
+      },
+      "fieldContentId": "Content identifier",
+      "fieldCardType": "Card type",
+      "fieldArchived": "Archived card",
+      "outside": "Item outside this capture",
+      "value": "Value",
+      "revisionName": "{{date}}, opens the revision",
+      "identifier": {
+        "azure": "Azure DevOps field",
+        "jira": "Jira field",
+        "github": "GitHub Project field",
+        "spectorque": "SpecTorque field",
+        "unknown": "Field identifier",
+        "unknownItem": "Item identifier",
+        "project": "{{provider}} project identifier",
+        "revision": "{{provider}} revision"
+      },
+      "cause": {
+        "unknown": "The provider did not send this value. Read it again, or open the item at the source.",
+        "unsupported": "It is too long or its format cannot be read. Open the item at the source to see it.",
+        "forbidden": "The provider did not let this account see it. Check the permissions of the account.",
+        "format": "Its format could not be proven: it is kept as HTML and is not updated."
+      },
+      "untitled": "Item without a title",
+      "fieldParent": "Parent item",
+      "unnamedField": "Unnamed field",
+      "card": "Card",
+      "originProject": "Project field",
+      "outsideNumbered": "Item {{number}} outside this capture",
+      "titleUnread": "Title not read",
+      "unnamedProject": {
+        "azure-devops": "Azure DevOps project",
+        "jira-cloud": "Jira project",
+        "github-projects": "GitHub Project"
+      },
+      "relations": {
+        "notRead": "Relations not read: {{list}}",
+        "inPart": "Relations read in part: {{list}}",
+        "both": "Relations not read: {{list}}; read in part: {{part}}",
+        "dependencies": "dependencies",
+        "parent": "parent",
+        "links": "other links",
+        "forbidden": "{{name}} (no permission)"
+      },
+      "allItems": {
+        "dependencies": {
+          "unknown": "Dependencies not read in any item",
+          "forbidden": "Dependencies not read in any item (no permission)"
+        },
+        "parent": {
+          "unknown": "Parent not read in any item",
+          "forbidden": "Parent not read in any item (no permission)"
+        },
+        "links": {
+          "unknown": "Other links not read in any item",
+          "partial": "Other links read in part in all items"
+        }
+      },
+      "relationCause": {
+        "unknown": "The read did not receive this relation. It may exist at the source.",
+        "partial": "Only some of these links were read. The source may have more."
       }
     }
   },

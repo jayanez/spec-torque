@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type 
 import { t, type MessageKey } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 import {
-  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemReading, observed, projectField, searchItems, type CaptureSummary, type Filter, type Item, type Match,
+  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemKey, itemReading, observed, projectField, searchItems, type CaptureSummary, type Field, type Filter, type Item, type Match,
 } from './capture-model.js';
 
 const filterNames: Record<Filter, MessageKey> = {
@@ -23,16 +23,43 @@ export function itemType(language: Language, item: Item): string | undefined {
   if (type === undefined) return t(language, `lifecycle.connection.kind.${item.kind}`);
   return Object.hasOwn(types, type) ? t(language, types[type]) : type;
 }
-export function itemTitle(language: Language, item: Item): string {
-  return observed(item, 'title') ?? (itemReading(item) === 'hidden' ? t(language, 'lifecycle.reading.hiddenCard') : item.key ?? item.id);
+/** What each item of a capture is called. Those without a name of their own are numbered, so two never look alike. */
+export function itemNames(language: Language, items: Item[], provider: string): Map<string, string> {
+  const untitled = t(language, 'lifecycle.reading.untitled');
+  const unread = t(language, 'lifecycle.reading.titleUnread');
+  const names = items.map(item => {
+    const title = observed(item, 'title');
+    if (title) return [item.id, title] as const;
+    if (itemReading(item) === 'hidden') return [item.id, t(language, 'lifecycle.reading.hiddenCard')] as const;
+    // The number of an Azure work item is what people call it.
+    const key = item.key || provider === 'azure-devops' ? itemKey(item, provider) : undefined;
+    // Only a title that the provider says is empty is no title: anything else was not read.
+    const empty = title === '' || item.fields.some(field => field.id === 'title' && field.coverage === 'absent');
+    return [item.id, key ?? (empty ? untitled : unread)] as const;
+  });
+  const seen = new Map<string, number>();
+  return new Map(names.map(([id, name]) => {
+    if ((name !== untitled && name !== unread) || names.filter(other => other[1] === name).length < 2) return [id, name];
+    seen.set(name, (seen.get(name) ?? 0) + 1);
+    return [id, name + ' ' + seen.get(name)];
+  }));
+}
+
+const knownFields: Record<string, MessageKey> = {
+  title: 'lifecycle.reading.fieldTitle', body: 'lifecycle.connection.fieldBody', state: 'lifecycle.connection.fieldState',
+  'content-id': 'lifecycle.reading.fieldContentId', 'project-item-type': 'lifecycle.reading.fieldCardType',
+  'project-archived': 'lifecycle.reading.fieldArchived', 'parent-project-item': 'lifecycle.reading.fieldParent',
+};
+/** What a person calls a field. An identifier is never its name. */
+export function fieldName(language: Language, field: Field) {
+  const known = Object.hasOwn(knownFields, field.id) ? knownFields[field.id] : isCriteria(field.id) ? 'lifecycle.connection.fieldCriteria' : undefined;
+  return known ? t(language, known) : projectField(field)?.name.trim() || t(language, 'lifecycle.reading.unnamedField');
 }
 
 function foundIn(language: Language, { item, found }: Match) {
   if (!found) return undefined;
   const field = item.fields.find(entry => entry.id === found)!;
-  const name = found === 'body' ? t(language, 'lifecycle.connection.fieldBody') : isCriteria(found) ? t(language, 'lifecycle.connection.fieldCriteria')
-    : projectField(field)?.name ?? found;
-  return t(language, 'lifecycle.reading.foundIn', { field: name });
+  return t(language, 'lifecycle.reading.foundIn', { field: fieldName(language, field) });
 }
 
 export interface CaptureView { query: string; filter?: Filter }
@@ -45,8 +72,8 @@ export function useMatches(items: Item[], { query, filter }: CaptureView) {
 }
 
 /** Search, filters and the list. The list is one control: arrows move in it, and it never holds another control. */
-export function CaptureItems({ language, items, matches, keys, view, onView, summary, selected, follow, onSelect, onOpen, onSummary, ref }: {
-  language: Language; items: Item[]; matches: Match[]; keys: Map<string, string>;
+export function CaptureItems({ language, items, names, matches, keys, view, onView, summary, selected, follow, onSelect, onOpen, onSummary, ref }: {
+  language: Language; items: Item[]; names: Map<string, string>; matches: Match[]; keys: Map<string, string>;
   view: CaptureView; onView: (view: CaptureView) => void; summary: CaptureSummary;
   selected?: string;
   /** The detail is beside the list, so it shows each item as a person moves. */
@@ -126,7 +153,7 @@ export function CaptureItems({ language, items, matches, keys, view, onView, sum
         const found = foundIn(language, match);
         return <li key={item.id} id={option(item.id)} role="option" aria-selected={item.id === selected}
           className={item.id === active ? 'active' : undefined} onClick={() => { setAt(item.id); if (follow) onSelect(item.id); else onOpen(item.id); }}>
-          <strong>{itemTitle(language, item)}</strong>
+          <strong>{names.get(item.id)}</strong>
           {(details || mark) && <small>{details && <span>{details}</span>}{mark && <em>{t(language, mark)}</em>}</small>}
           {found && <small className="found">{found}</small>}
         </li>;
