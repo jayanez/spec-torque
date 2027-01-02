@@ -411,3 +411,35 @@ test('the note names a few items in the terminal and all of them in the report a
   assert.match(data, /963/);
   assert.match(report, /`963`/);
 });
+
+test('a line without an ID is told with the key or the ID of its item, not its title', async () => {
+  const body = SPEC + '\n- The system MUST be fast.';
+  const capture = await file('untitled-key.json', { ...lab(), items: [titled(item('901', 'specification', undefined, ['903'], body), 'Fast start'), lab().items[1]] });
+  for (const [index, output] of (await surfaces([capture], 'untitled-key.md')).entries()) {
+    if (index === 1) continue;
+    assert.match(output, /stable ID: `?901`?\./, String(index));
+    assert.doesNotMatch(output, /stable ID: [`"]?Fast start/, String(index));
+  }
+});
+
+test('a gap that only a new capture solves says so, in both languages', async () => {
+  const named = { ...lab(), items: [item('901', 'specification', undefined, ['903', '977'], SPEC), lab().items[1]] };
+  const child = await file('way-out.json', named);
+  assert.match(ok([child]), /\n- 1 item not read \(not received\): "977"\. Capture again once it can be read\./);
+  assert.match(ok([child, '--language', 'es']), /"977"\. Captura de nuevo cuando se pueda leer\./);
+  const denied = await file('way-out-2.json', lab([{ reason: 'forbidden', itemIds: ['978', '979'], count: 2,
+    parents: [{ coverage: 'observed', id: '903', itemIds: ['978', '979'] }] }]));
+  assert.match(ok([denied]), /"978", "979"\. Capture again once they can be read\./);
+  assert.match(ok([denied, '--language', 'es']), /"978", "979"\. Captura de nuevo cuando se puedan leer\./);
+  // Where choosing the items solves it, that is what it says.
+  const unplaced = await file('way-out-3.json', lab([{ reason: 'forbidden', itemIds: ['978'], count: 1 }]));
+  const text = ok([unplaced]);
+  assert.match(text, /Choose the items of this feature by hand\./);
+  assert.doesNotMatch(text, /Capture again/);
+});
+
+test('an output under a file is said in both languages', async () => {
+  const path = join(await file('a-file', 'x'), 'report.md');
+  fails([fixture('jira-cloud-en-1.1'), '--output', path], /folder does not exist/);
+  fails([fixture('jira-cloud-en-1.1'), '--output', path, '--language', 'es'], /carpeta no existe/);
+});

@@ -91,7 +91,10 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
   /** The sentence, and how a person can complete the feature when an item that nobody read may be part of it. */
   const withWayOut = (entry: UnreadText): string => {
     const mappable = entry.reason === 'type-not-mapped' && entry.type !== undefined;
-    if (!mappable && !entry.unplaced) return sentence(entry);
+    // Otherwise only a new capture can solve what was not received or not allowed; a plan file is given by its path.
+    const again = !mappable && !entry.unplaced && entry.path === undefined && ['not-received', 'unknown', 'forbidden'].includes(entry.reason);
+    if (!mappable && !entry.unplaced && !again) return sentence(entry);
+    if (again) return [sentence(entry) + '.', t(language, 'lifecycle.assessment.unread.captureAgain', { count: entry.count ?? (entry.itemIds.length || 2) })].join(' ');
     return [sentence(entry) + '.', ...entry.unplaced ? [t(language, 'lifecycle.assessment.unread.unplaced', { count: entry.itemIds.length })] : [],
       t(language, !entry.unplaced ? 'lifecycle.assessment.unread.mapType' : mappable ? 'lifecycle.assessment.unread.mapOrChoose' : 'lifecycle.assessment.unread.choose')].join(' ');
   };
@@ -195,7 +198,7 @@ export function lifecycleReport(result: LifecycleAssessment, language: Language)
     ...parts.practices, '',
     `## ${render(language, 'report.findings')}`, '',
     ...withoutIds.flatMap(group => [
-      `- **I1.2** ${t(language, 'lifecycle.assessment.withoutIds', { count: group.findings.length, key: item(group.item.itemId) })}`,
+      `- **I1.2** ${t(language, 'lifecycle.assessment.withoutIds', { count: group.findings.length, key: code(group.item.key ?? group.item.itemId) })}`,
       ...group.findings.map(({ evidence: [line] }: { evidence: Evidence[] }) => `  - ${position(line.path, line.line)}: ${code(line.text)}`),
     ]),
     ...others.map(parts.finding),
@@ -223,7 +226,7 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
   const named = (id: string, withId?: boolean) => displays.has(id) ? itemLabel(displays.get(id)!, withId) : item(id);
   const section = (heading: string, lines: string[]) => lines.length ? [heading, ...lines.map(line => '- ' + line)] : [];
   const findings = [
-    ...withoutIds.map(group => `I1.2 ${t(language, 'lifecycle.assessment.withoutIds', { count: group.findings.length, key: item(group.item.itemId) })}`),
+    ...withoutIds.map(group => `I1.2 ${t(language, 'lifecycle.assessment.withoutIds', { count: group.findings.length, key: oneLine(group.item.key ?? group.item.itemId) })}`),
     ...others.map(finding => oneLine(`${finding.practiceId} ${message(finding, 'message')} (${position(finding.evidence[0].path, finding.evidence[0].line)})`)),
   ];
   return [

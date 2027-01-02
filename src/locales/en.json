@@ -37,6 +37,8 @@
         "mapType": "Map the type in the `types` of a source profile and capture again.",
         "mapOrChoose": "Map the type in the `types` of a source profile and capture again, or choose the items of this feature by hand.",
         "choose": "Choose the items of this feature by hand.",
+        "captureAgain_one": "Capture again once it can be read.",
+        "captureAgain_other": "Capture again once they can be read.",
         "description": "Description",
         "reproSteps": "Repro steps",
         "projectFields": "Project fields",

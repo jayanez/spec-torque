@@ -189,7 +189,7 @@ async function main() {
     const path = snapshotJson(values.output);
     await writePrivateFile(resolve(values.output), output).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'EEXIST') throw new Error(t(language, 'lifecycle.assess.exists', { path }));
-      if (error.code === 'ENOENT') throw new Error(t(language, 'lifecycle.assess.noFolder', { path }));
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw new Error(t(language, 'lifecycle.assess.noFolder', { path }));
       throw error;
     });
     console.error(t(language, 'lifecycle.assess.written', { path }));

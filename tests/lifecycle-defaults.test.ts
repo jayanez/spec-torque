@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assessLifecycle } from '../src/core/lifecycle-assessment.js';
-import { defaultFeatures, defaultProfile } from '../src/core/lifecycle-defaults.js';
+import { assessmentChoices, defaultFeatures, defaultProfile } from '../src/core/lifecycle-defaults.js';
 import type { LifecycleItemV1, SourceSnapshotV1 } from '../src/core/lifecycle.js';
 import { parseSourceProfile } from '../src/core/lifecycle-profile.js';
 
@@ -219,4 +219,115 @@ test('an unread item under one of another scope, whose own parent nobody knows, 
   assert.deepEqual(defaultFeatures(capture(items, [under, missed('outside-scope', 'o')])), [{ id: 'b', unplaced: ['x'] }, { id: 'c' }]);
   // With a known end the place of both is known.
   assert.deepEqual(defaultFeatures(capture(items, [under, placed('outside-scope', [{ coverage: 'absent', itemIds: ['o'] }])])), [{ id: 'b' }, { id: 'c' }]);
+});
+
+const LINES = '# Booking\n\n## Requirements\n\n- FR-001: The system MUST store a booking within 2 seconds.';
+const archivedCard = (id: string, parent: string | Parent | undefined, children: string[] | undefined): LifecycleItemV1 =>
+  github(id, 'requirement', parent, children, text('project-archived', 'true'), text('body', 'Old.'));
+const pullRequest = (id: string, parent: string | undefined, children: string[] | undefined): LifecycleItemV1 =>
+  github(id, 'task', parent, children, text('project-item-type', 'PULL_REQUEST'));
+const story = (id: string, parent?: string | Parent, children?: string[]) => github(id, 'requirement', parent, children, text('body', LINES));
+const epic = (id: string, children?: string[]) => github(id, 'specification', undefined, children, text('body', LINES));
+/** The items of the first feature that a profile writes with these items. */
+const chosenBy = (snapshot: SourceSnapshotV1, id: string, items: string[]) => assessmentChoices(snapshot,
+  { profile: { ...defaultProfile(snapshot), features: [{ id, items }] } }).features[0];
+const holds = (snapshot: SourceSnapshotV1, id: string, items: string[]) => [...chosenBy(snapshot, id, items).items ?? []].sort();
+
+test('a written feature has what hangs from an archived card, a pull request or an item outside the scope', () => {
+  for (const between of [archivedCard('old', '1', ['77']), pullRequest('old', '1', ['77'])]) {
+    const snapshot = capture([epic('1', ['old', 's']), story('s', '1', closed), between], [], 'github-projects');
+    assert.deepEqual(holds(snapshot, '1', ['s']), ['77', 's']);
+  }
+  const far = [placed('outside-scope', [{ coverage: 'observed', id: '1', itemIds: ['50'] }]), placed('not-received', [{ coverage: 'observed', id: '50', itemIds: ['51'] }])];
+  const snapshot = capture([epic('1', ['s']), story('s', '1', closed)], far, 'github-projects');
+  assert.deepEqual(defaultFeatures(snapshot), [{ id: '1', items: ['s', '51'] }]);
+  assert.deepEqual(holds(snapshot, '1', ['s']), ['51', 's']);
+});
+
+test('a written feature follows several levels up and down, and cycles', () => {
+  // Down: card, unread item, pull request, unread item. A read item that the person left out stops it.
+  const items = [epic('1', ['a', 's', 'r']), story('s', '1', closed), archivedCard('a', '1', ['u1']), pullRequest('p', undefined, ['u2', 'a']),
+    story('r', '1', ['kept-out'])];
+  const unread = [placed('not-received', [{ coverage: 'observed', id: 'a', itemIds: ['u1'] },
+    { coverage: 'observed', id: 'u2', itemIds: ['u3'] }])];
+  items.push(pullRequest('p2', 'u1', ['u2']));
+  assert.deepEqual(holds(capture(items, unread, 'github-projects'), '1', ['s']), ['s', 'u1', 'u2', 'u3']);
+  // Up: two unread items, a card and another unread item.
+  const above = [story('s', 'm1', closed), archivedCard('old', 'm3', closed)];
+  const chain = [placed('not-received', [{ coverage: 'observed', id: 'm2', itemIds: ['m1'] }, { coverage: 'observed', id: 'old', itemIds: ['m2'] },
+    { coverage: 'observed', id: 'm4', itemIds: ['m3'] }])];
+  assert.deepEqual(holds(capture(above, chain, 'github-projects'), 'f', ['s']), ['m1', 'm2', 'm3', 'm4', 's']);
+  // Cycles, in both directions.
+  const ring = [placed('not-received', [{ coverage: 'observed', id: 'x', itemIds: ['y'] }, { coverage: 'observed', id: 'y', itemIds: ['x'] }])];
+  assert.deepEqual(holds(capture([story('s', 'x', closed)], ring, 'github-projects'), 'f', ['s']), ['s', 'x', 'y']);
+  assert.deepEqual(holds(capture([epic('1', ['x'])], ring.slice(0), 'github-projects'), '1', []), []);
+  const down = [placed('not-received', [{ coverage: 'observed', id: '1', itemIds: ['x'] }, { coverage: 'observed', id: 'x', itemIds: ['y'] },
+    { coverage: 'observed', id: 'y', itemIds: ['z'] }])];
+  assert.deepEqual(holds(capture([epic('1'), archivedCard('old', 'z', ['x'])], down, 'github-projects'), '1', []), ['x', 'y', 'z']);
+});
+
+test('a child that was not read and that members of several features name is a gap of each of them', async () => {
+  const items = [item('1', 'specification', undefined, ['s1']), item('s1', 'requirement', '1', ['77']),
+    item('2', 'specification', undefined, ['77'])];
+  for (const order of [items, [...items].reverse()]) {
+    const snapshot = capture(order);
+    const features = defaultFeatures(snapshot);
+    assert.deepEqual(Object.fromEntries(features.map(feature => [feature.id, [...feature.items ?? []].sort()])), { 1: ['77', 's1'], 2: ['77'] });
+    for (const result of await assessLifecycle(snapshot, defaultProfile(snapshot), features))
+      assert.ok(result.unread.some(entry => entry.roles.length && entry.itemIds.includes('77')), result.itemId);
+    assert.deepEqual(holds(snapshot, '1', ['s1']), ['77', 's1']);
+    assert.deepEqual(holds(snapshot, '2', []), ['77']);
+  }
+  // A recorded parent prevails over what names it.
+  const recorded = capture(items, [placed('not-received', [{ coverage: 'observed', id: '2', itemIds: ['77'] }])]);
+  assert.deepEqual(defaultFeatures(recorded).find(feature => feature.id === '2'), { id: '2', items: ['77'] });
+  assert.deepEqual(defaultFeatures(recorded).find(feature => feature.id === '1'), { id: '1', items: ['s1'] });
+  // One chain of it ends at an unknown place: it may also belong elsewhere, whatever the order.
+  const lost = [item('a', 'specification', undefined, ['77']), item('90', 'requirement', { coverage: 'unknown' }, ['77'])];
+  const open = [{ ...lost[0] }, item('b', 'specification')];
+  for (const order of [[...open, lost[1]], [lost[1], ...open]]) {
+    const snapshot = capture(order.filter(entry => entry.id !== '90'), [placed('not-received', [{ coverage: 'absent', itemIds: ['x'] }]), missed('not-received', '90')]);
+    snapshot.items.push(item('n', 'task', '90', closed));
+    assert.ok(defaultFeatures(snapshot).find(feature => feature.id === 'b')!.unplaced!.includes('90'));
+  }
+});
+
+/** A fixed generator, so that a failure is repeated. */
+const random = (seed: number) => () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+
+test('a person who writes the items that were read keeps every certain gap of the default feature', async () => {
+  let compared = 0, gaps = 0;
+  for (let seed = 1; seed <= 1_500; seed++) {
+    const next = random(seed), pick = <T>(list: readonly T[]) => list[Math.floor(next() * list.length)];
+    const ids = Array.from({ length: 3 + Math.floor(next() * 10) }, (_, index) => 'i' + index);
+    const shape = new Map(ids.map(id => [id, pick(['epic', 'story', 'story', 'archived', 'pr', 'unread', 'unread', 'far', 'gone'])]));
+    const kids = new Map(ids.map(id => [id, ids.filter(() => next() < 0.15)]));
+    const items: LifecycleItemV1[] = [], unread: Unread[] = [];
+    for (const id of ids) {
+      const what = shape.get(id)!, children = next() < 0.5 ? kids.get(id)! : undefined, links = children ?? (next() < 0.5 ? kids.get(id)! : undefined);
+      const parent = next() < 0.6 ? pick(ids) : undefined;
+      const known = parent ?? (next() < 0.5 ? { coverage: 'unknown' as const } : undefined);
+      if (what === 'epic') items.push(github(id, 'specification', known, links, text('body', LINES)));
+      else if (what === 'story') items.push(story(id, known, links));
+      else if (what === 'archived') items.push(archivedCard(id, known, links));
+      else if (what === 'pr') items.push(pullRequest(id, parent, links));
+      else if (what !== 'gone') unread.push({ ...missed(what === 'far' ? 'outside-scope' : 'not-received', id),
+        ...parent ? { parents: [{ coverage: 'observed', id: parent, itemIds: [id] }] } : next() < 0.3 ? { parents: [{ coverage: 'absent', itemIds: [id] }] } : {} });
+    }
+    const snapshot = capture(items, unread, 'github-projects'), profile = defaultProfile(snapshot);
+    const readIds = new Set(items.filter(entry => ['epic', 'story'].includes(shape.get(entry.id)!)).map(entry => entry.id));
+    for (const whole of defaultFeatures(snapshot)) {
+      const written = chosenBy(snapshot, whole.id, (whole.items ?? []).filter(id => readIds.has(id)));
+      const context = `seed ${seed}, feature ${whole.id}: ${JSON.stringify({ items, unread })}`;
+      const [before, after] = await assessLifecycle(snapshot, profile, [whole, written]);
+      const certain = (result: typeof before) => result.unread.filter(entry => entry.roles.length && !entry.unplaced && entry.reason !== 'parent-unknown')
+        .flatMap(entry => entry.itemIds);
+      const blocks = new Set(certain(after));
+      for (const id of certain(before)) { assert.ok(blocks.has(id), `${id} lost; ${context}`); gaps++; }
+      for (const id of before.unread.filter(entry => entry.unplaced && entry.roles.length).flatMap(entry => entry.itemIds))
+        assert.ok(after.unread.some(entry => entry.itemIds.includes(id)), `unplaced ${id} is not said; ${context}`);
+      compared++;
+    }
+  }
+  assert.ok(compared > 1_000 && gaps > 300, `${compared} ${gaps}`);
 });

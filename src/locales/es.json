@@ -37,6 +37,8 @@
         "mapType": "Asigna el tipo en `types` de un perfil de fuente y captura de nuevo.",
         "mapOrChoose": "Asigna el tipo en `types` de un perfil de fuente y captura de nuevo, o elige a mano los elementos de esta feature.",
         "choose": "Elige a mano los elementos de esta feature.",
+        "captureAgain_one": "Captura de nuevo cuando se pueda leer.",
+        "captureAgain_other": "Captura de nuevo cuando se puedan leer.",
         "description": "Descripción",
         "reproSteps": "Pasos para reproducir",
         "projectFields": "Campos del Project",

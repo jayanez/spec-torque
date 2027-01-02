@@ -117,14 +117,14 @@ test('what was not read is named with its items, apart from what does not belong
       'The plan "plan.md" was not read.',
       '1 item not read (type not mapped, type "Risk"): "9". Map the type in the `types` of a source profile and capture again.',
       '1 item not read (type not mapped, type "Risk"), which the capture does not name. Map the type in the `types` of a source profile and capture again.',
-      'Acceptance criteria of 1 item not read (no permission): "K-2"',
-      'Description of 2 items not read (not received): "K-1", "K-2"',
+      'Acceptance criteria of 1 item not read (no permission): "K-2". Capture again once it can be read.',
+      'Description of 2 items not read (not received): "K-1", "K-2". Capture again once they can be read.',
     ],
     listed: ['1 item not read (outside the scope): "8"'],
   });
   const spanish = assessmentGaps(result, 'es');
   assert.deepEqual([spanish.incomplete.length, spanish.listed.length], [5, 1]);
-  assert.ok(spanish.incomplete.includes('Descripción de 2 elementos sin leer (no recibido): "K-1", "K-2"'));
+  assert.ok(spanish.incomplete.includes('Descripción de 2 elementos sin leer (no recibido): "K-1", "K-2". Captura de nuevo cuando se puedan leer.'));
   const unknown = await assess(capture([{ ...item('1', 'requirement', undefined, [], body('x')), parent: { coverage: 'unknown' } }]));
   assert.ok(assessmentGaps(unknown, 'en').incomplete.includes('The parent of "K-1" is not known: a specification above it may not have been read.'));
 });
@@ -333,12 +333,12 @@ test('a parent that was not captured is called the parent, by its name when the 
   const child = item('1', 'requirement', '10015', [], body('x'));
   const second = item('2', 'requirement', '10015', [], body('x'));
   const gap = async (snapshot: SourceSnapshotV1, language: 'en' | 'es' = 'en') => assessmentGaps(await assess(snapshot), language).incomplete.find(line => /Parent|Padre/.test(line));
-  assert.equal(await gap(capture([child, second], providers[1])), 'Parent of "K-1", "K-2" not read (not received): ID "10015"');
-  assert.equal(await gap(capture([child], providers[1]), 'es'), 'Padre de "K-1" sin leer (no recibido): ID "10015"');
+  assert.equal(await gap(capture([child, second], providers[1])), 'Parent of "K-1", "K-2" not read (not received): ID "10015". Capture again once it can be read.');
+  assert.equal(await gap(capture([child], providers[1]), 'es'), 'Padre de "K-1" sin leer (no recibido): ID "10015". Captura de nuevo cuando se pueda leer.');
   // A card whose Issue could not be read has its title.
   const { key: _, ...card } = item('10015', 'task', undefined, [], { id: 'state', coverage: 'unknown' });
-  assert.equal(await gap(capture([child, card])), 'Parent of "K-1" not read (not received): "Item 10015"');
-  assert.equal(await gap(capture([child, { ...card, key: 'repo#7' }])), 'Parent of "K-1" not read (not received): "repo#7"');
+  assert.equal(await gap(capture([child, card])), 'Parent of "K-1" not read (not received): "Item 10015". Capture again once it can be read.');
+  assert.equal(await gap(capture([child, { ...card, key: 'repo#7' }])), 'Parent of "K-1" not read (not received): "repo#7". Capture again once it can be read.');
 });
 
 test('gaps of two types are two sentences, and an item without a mapped field says so', async () => {

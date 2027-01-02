@@ -42,17 +42,33 @@ function captureTree(snapshot: SourceSnapshotV1) {
   const ineligible = new Set(snapshot.items.filter(item => ineligibleCard(provider, item)).map(item => item.id));
   const read = new Map(snapshot.items.filter(item => !undisclosed.has(item.id) && !ineligible.has(item.id)).map(item => [item.id, item]));
 
-  const above = new Map<string, string>();
-  for (const item of snapshot.items) for (const link of linksOf(item).entries) if (link.kind === 'child') above.set(link.target, item.id);
+  const above = new Map<string, string>(), recorded = new Map<string, string>(), namers = new Map<string, Set<string>>();
+  for (const item of snapshot.items) for (const link of linksOf(item).entries) if (link.kind === 'child') {
+    above.set(link.target, item.id);
+    const known = namers.get(link.target);
+    if (known) known.add(item.id); else namers.set(link.target, new Set([item.id]));
+  }
   for (const item of snapshot.items) {
     const parent = parentOf(item);
-    if (parent.coverage === 'observed') above.set(item.id, parent.id);
+    if (parent.coverage === 'observed') { above.set(item.id, parent.id); recorded.set(item.id, parent.id); }
   }
   const named = [...above.keys()];
   // What was not read has a place too where the provider said it. One of another scope only joins what is below it.
   const alone = new Set<string>();
   for (const entry of unreadOf(snapshot) ?? []) for (const parent of entry.parents ?? []) for (const id of parent.itemIds) {
-    if (parent.coverage === 'observed') above.set(id, parent.id); else if (!above.has(id)) alone.add(id);
+    if (parent.coverage === 'observed') { above.set(id, parent.id); recorded.set(id, parent.id); }
+    else if (!above.has(id)) alone.add(id);
+  }
+  /** The parents of what was not read: the recorded one, or else every item that names it as its child. */
+  const parentsOf = (id: string): readonly string[] => {
+    const parent = recorded.get(id);
+    return parent !== undefined ? [parent] : [...namers.get(id) ?? []];
+  };
+  /** What was not read, and each card that can be in no feature, by what is directly above it. */
+  const below = new Map<string, string[]>();
+  for (const id of above.keys()) if (!read.has(id)) for (const parent of parentsOf(id)) {
+    const known = below.get(parent);
+    if (known) known.push(id); else below.set(parent, [id]);
   }
 
   // Kept for every item on the way up, so that a long chain is walked once. Undefined: nothing above can be a feature.
@@ -89,14 +105,29 @@ function captureTree(snapshot: SourceSnapshotV1) {
     return notRead.has(top) && (parent === undefined ? !alone.has(top) : !ineligible.has(parent));
   };
   const targets = new Set([...named.filter(target => !read.has(target) && !ineligible.has(target)), ...missed].filter(id => !alone.has(id)));
-  /** What was not read, by the item directly above it. */
-  const below = new Map<string, string[]>();
   for (const id of targets) {
-    const parent = above.get(id);
-    if (parent !== undefined) { const known = below.get(parent); if (known) known.push(id); else below.set(parent, [id]); }
-    const top = featureOf(id), feature = above.has(id) ? features.get(top) : undefined;
-    if (feature) feature.add(id); else if (!above.has(id) || endsUnknown(top)) unplaced.push(id);
+    const parents = parentsOf(id);
+    // With several parents, each chain can end elsewhere.
+    const tops = parents.length > 1 ? parents.map(featureOf) : [featureOf(id)];
+    let lost = !above.has(id);
+    for (const top of tops) {
+      const feature = above.has(id) ? features.get(top) : undefined;
+      if (feature) feature.add(id); else lost ||= endsUnknown(top);
+    }
+    if (lost) unplaced.push(id);
   }
+  /** Adds what was not read and hangs from these members. An item that was read stops it, as leaving it out was a
+   *  decision. A card or an item of another scope that is no member does not: nobody decided anything about it. */
+  const addBelow = (members: Set<string>) => {
+    const walked = new Set(members);
+    // A set visits what is added while it is walked, and nothing twice.
+    for (const at of walked) for (const child of below.get(at) ?? []) {
+      walked.add(child);
+      if (targets.has(child)) members.add(child);
+    }
+  };
+  // A child that several items name is a gap of each of their features.
+  for (const members of features.values()) addBelow(members);
   const childrenKnown = (id: string) => { const item = read.get(id); return item !== undefined && linksOf(item).coverage === 'observed'; };
   /** A feature with these members, and what is not known about it. */
   const choice = (id: string, members: Set<string>): FeatureChoice => {
@@ -113,11 +144,12 @@ function captureTree(snapshot: SourceSnapshotV1) {
    *  item without a known place may add: it is said and leaves the total, as Jira never sends all the links of an issue
    *  and there would be no way out. An unknown parent is asked only of a feature that nobody chose. */
   const written = (id: string, items: readonly string[]) => {
-    const members = new Set([id, ...items]), chosen = [...members];
-    // A set visits what is added while it is walked, and nothing twice.
-    for (const member of members) for (const child of below.get(member) ?? []) members.add(child);
-    for (const member of chosen) {
-      for (let at = above.get(member); at !== undefined && !read.has(at) && !ineligible.has(at) && !members.has(at); at = above.get(at)) members.add(at);
+    const members = new Set([id, ...items]), up = new Set(members);
+    addBelow(members);
+    for (const at of up) for (const parent of read.has(at) ? [above.get(at)] : parentsOf(at)) {
+      if (parent === undefined || read.has(parent)) continue;
+      up.add(parent);
+      if (!ineligible.has(parent)) members.add(parent);
     }
     const { parentUnknown: _, unplaced: possible, ...chosenByHand } = choice(id, members);
     return { ...chosenByHand, ...possible && { possible } };
