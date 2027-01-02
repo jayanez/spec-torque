@@ -53,9 +53,11 @@ const namesOf = (result: LifecycleAssessment) =>
 /**
  * Why a result has no total or an unknown practice, and what moves neither: what was left out, and the fields read as HTML
  * without proof of their format. One sentence each. `show`
- * writes a name that comes from the provider.
+ * writes a name that comes from the provider. `possible` says, apart, what may belong to a feature whose items a person chose
+ * and blocks nothing; `shown` limits the names of each of its sentences.
  */
-export function assessmentGaps(result: LifecycleAssessment, language: Language, show: (name: string) => string = snapshotJson): { incomplete: string[]; listed: string[] } {
+export function assessmentGaps(result: LifecycleAssessment, language: Language, show: (name: string) => string = snapshotJson,
+  shown = Infinity): { incomplete: string[]; listed: string[]; possible?: string[] } {
   const names = namesOf(result);
   const name = (id: string) => show(names.get(id) ?? id);
   const criteria = new Set(result.documents.flatMap(document => document.fields.filter(field => field.role === 'criteria').map(field => field.fieldId)));
@@ -63,11 +65,14 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
     : id === REPRO_STEPS ? t(language, 'lifecycle.assessment.unread.reproSteps')
     : id === PROJECT_FIELDS_FIELD ? t(language, 'lifecycle.assessment.unread.projectFields')
     : criteria.has(id) ? t(language, 'lifecycle.assessment.unread.criteria') : t(language, 'lifecycle.assessment.unread.other', { field: show(id) });
-  const sentence = ({ reason, itemIds, fieldId, path, count, type, parentOf }: UnreadText): string => {
+  const sentence = ({ roles, unplaced, reason, itemIds, fieldId, path, count, type, parentOf }: UnreadText): string => {
     if (reason === 'not-recorded') return t(language, 'lifecycle.assessment.unread.notRecorded');
     if (reason === 'parent-unknown') return t(language, 'lifecycle.assessment.unread.parent', { item: itemIds.map(name).join(', ') });
     if (path !== undefined) return t(language, 'lifecycle.assessment.unread.plan', { path: show(path) });
-    const items = itemIds.map(name).join(', ');
+    const named = (ids: string[]) => ids.map(name).join(', ');
+    // Only the note is cut short: what leaves a feature incomplete is named whole.
+    const items = !unplaced || roles.length || itemIds.length <= shown ? named(itemIds)
+      : t(language, 'lifecycle.assess.andMore', { items: named(itemIds.slice(0, shown)), rest: itemIds.length - shown });
     if (reason === 'not-mapped' && fieldId === undefined) return t(language, 'lifecycle.assessment.unread.noFields', { items });
     const why = t(language, reasonKeys[reason]);
     // REDACTED is a type that was not sent, and the name that a profile maps.
@@ -88,7 +93,7 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
     const mappable = entry.reason === 'type-not-mapped' && entry.type !== undefined;
     if (!mappable && !entry.unplaced) return sentence(entry);
     return [sentence(entry) + '.', ...entry.unplaced ? [t(language, 'lifecycle.assessment.unread.unplaced', { count: entry.itemIds.length })] : [],
-      mappable ? t(language, 'lifecycle.assessment.unread.mapType') : t(language, 'lifecycle.assessment.unread.captureAgain', { count: entry.itemIds.length })].join(' ');
+      t(language, !entry.unplaced ? 'lifecycle.assessment.unread.mapType' : mappable ? 'lifecycle.assessment.unread.mapOrChoose' : 'lifecycle.assessment.unread.choose')].join(' ');
   };
   // One sentence for the same gap of several items.
   const groups = new Map<string, UnreadText>();
@@ -100,11 +105,14 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
   const entries = [...groups.values()];
   const asHtml = new Map<string, string[]>();
   for (const { itemId, fieldId } of result.unprovenFormats) asHtml.set(fieldId, [...asHtml.get(fieldId) ?? [], itemId]);
+  const possible = entries.filter(entry => !entry.roles.length && entry.unplaced)
+    .map(entry => t(language, 'lifecycle.assessment.possible', { count: entry.itemIds.length, entry: sentence(entry) }));
   return {
+    ...possible.length && { possible },
     incomplete: [...result.missing.map(role => t(language, missingKeys[role])), ...entries.filter(entry => entry.roles.length).map(withWayOut)],
     listed: [
       ...[...asHtml].map(([fieldId, ids]) => t(language, 'lifecycle.assessment.unprovenFormat', { field: fieldName(fieldId), count: ids.length, items: ids.map(name).join(', ') })),
-      ...entries.filter(entry => !entry.roles.length).map(sentence),
+      ...entries.filter(entry => !entry.roles.length && !entry.unplaced).map(sentence),
       ...result.ineligible.map(({ itemId, reason, defines }) => {
         const line = t(language, ineligibleKeys[reason], { item: name(itemId) });
         return defines ? t(language, 'lifecycle.assessment.ineligible.defines', { line, ids: defines.join(', ') }) : line;
@@ -146,11 +154,6 @@ function citations(result: LifecycleAssessment, language: Language, show: (text:
   return { item, position, message, view };
 }
 
-/** The score, and that the assessment is incomplete when it has a total and something is still missing. */
-function scoreLines(score: string, result: LifecycleAssessment, incomplete: readonly string[], language: Language) {
-  return result.assessment.summary.score !== null && incomplete.length ? [score, '', t(language, 'lifecycle.assessment.totalIncomplete')] : [score];
-}
-
 /**
  * The report of one feature in Markdown, for a person to export on purpose: it holds the text of private items, and says
  * so first. Each passage is cited by its item, field, revision and original position.
@@ -179,7 +182,8 @@ export function lifecycleReport(result: LifecycleAssessment, language: Language)
     t(language, 'lifecycle.assessment.captured', { at: result.captured.at, revision: code(result.captured.revision.value) }),
     t(language, 'lifecycle.assessment.plan', { plan: plan === null ? t(language, 'lifecycle.assessment.planNone') : plan.from === 'item' ? item(plan.itemId) : code(plan.path) }), '',
     ...parts.identity, '',
-    ...scoreLines(parts.score, result, gaps.incomplete, language), '',
+    parts.score, '',
+    ...(gaps.possible ?? []).flatMap(note => [note, '']),
     ...notChecked ? [t(language, 'lifecycle.assessment.notChecked', { list: notChecked }), ''] : [],
     parts.disclaimer, '',
     ...section(t(language, 'lifecycle.assessment.incomplete'), list(gaps.incomplete)),
@@ -201,6 +205,9 @@ export function lifecycleReport(result: LifecycleAssessment, language: Language)
   ]);
 }
 
+/** How many items the summary lists by name. */
+const SHOWN_ITEMS = 12;
+
 /** How many findings the summary shows, as the summary of local files does. */
 const SHOWN_FINDINGS = 12;
 
@@ -209,7 +216,7 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
   const oneLine = (text: string) => visibleControls(text).replace(/\s+/g, ' ');
   const { item, position, message, view } = citations(result, language, oneLine);
   const { plan } = result.identity;
-  const gaps = assessmentGaps(result, language);
+  const gaps = assessmentGaps(result, language, undefined, SHOWN_ITEMS);
   const { withoutIds, others } = groupFindings(result);
   const notChecked = notEvaluatedList(result.notEvaluated, language);
   const displays = new Map(result.documents.map(({ display }) => [display.itemId, display]));
@@ -221,7 +228,8 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
   ];
   return [
     t(language, 'lifecycle.assess.feature', { name: named(result.itemId) }),
-    ...scoreLines(reportParts(result.assessment, language).score, result, gaps.incomplete, language).filter(Boolean),
+    reportParts(result.assessment, language).score,
+    ...gaps.possible ?? [],
     ...view.dimensionLines(result.assessment),
     t(language, 'lifecycle.assess.items', { items: result.documents.map(document => named(document.itemId, false)).join(', ') }),
     t(language, 'lifecycle.assess.plan', { plan: plan === null ? t(language, 'lifecycle.assessment.planNone') : plan.from === 'item' ? named(plan.itemId, false) : oneLine(plan.path) }),
@@ -232,9 +240,6 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
     ...findings.length > SHOWN_FINDINGS ? [t(language, 'lifecycle.assess.more', { count: findings.length - SHOWN_FINDINGS })] : [],
   ];
 }
-
-/** How many items the summary lists by name. */
-const SHOWN_ITEMS = 12;
 
 /**
  * What belongs to the capture and to no result: what the profile leaves out and, without results, why there is nothing to

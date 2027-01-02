@@ -35,8 +35,8 @@
         "unplaced_one": "It may belong to this feature.",
         "unplaced_other": "They may belong to this feature.",
         "mapType": "Map the type in the `types` of a source profile and capture again.",
-        "captureAgain_one": "Capture again once it can be read.",
-        "captureAgain_other": "Capture again once they can be read.",
+        "mapOrChoose": "Map the type in the `types` of a source profile and capture again, or choose the items of this feature by hand.",
+        "choose": "Choose the items of this feature by hand.",
         "description": "Description",
         "reproSteps": "Repro steps",
         "projectFields": "Project fields",
@@ -56,7 +56,8 @@
       "withoutIds_other": "{{count}} lines without an ID. The item has a stable ID: {{key}}.",
       "withheld_one": "{{count}} finding of {{practice}} is not shown: text that was not read could contradict it.",
       "withheld_other": "{{count}} findings of {{practice}} are not shown: text that was not read could contradict them.",
-      "totalIncomplete": "The total does not include text that was not read, which cannot move it: this assessment is incomplete."
+      "possible_one": "Note: {{entry}}. It may belong to this feature. The profile chose the items of this feature, so it does not block the total.",
+      "possible_other": "Note: {{entry}}. They may belong to this feature. The profile chose the items of this feature, so they do not block the total."
     },
     "reconcile": {
       "forbidden": "No access: a capture records no permission to read it. Restore access and capture again.",

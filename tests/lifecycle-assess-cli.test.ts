@@ -6,9 +6,6 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test, { after, before } from 'node:test';
 import type { LifecycleItemV1, SourceSnapshotV1 } from '../src/core/lifecycle.js';
-import { assessLifecycle } from '../src/core/lifecycle-assessment.js';
-import { assessmentChoices } from '../src/core/lifecycle-defaults.js';
-import { lifecycleReport, lifecycleSummary } from '../src/core/lifecycle-report.js';
 
 // Every way out of the process fails and leaves a trace on standard error, also when the command catches the failure.
 const offline = `
@@ -127,10 +124,9 @@ test('a profile gives the fields and the chosen features', async () => {
   const profile = (more: object) => ({ schemaVersion: '1.1', mode: 'external-only', source, scope: 'all', fields, bindings: [], ...more });
   const chosen = await file('chosen.json', profile({ features: [{ id: '901', items: ['903'], plan: { from: 'repository', path: 'specs/plan.md' } }] }));
   const [byHand] = json([capture, '--profile', chosen]).features;
-  // Chosen by hand: the unread item may still belong to it, and the plan of the repository is not opened.
-  assert.deepEqual([byHand.gaps.incomplete.length, byHand.gaps.listed], [2, []]);
-  assert.match(byHand.gaps.incomplete.join('\n'), /^The plan "specs\/plan\.md" was not read\.\n[^]*"LAB-2"\. It may belong to this feature\./);
-  assert.equal(json([capture, '--profile', chosen, '--feature', '901', '--plan-file', await file('p.md', PLAN)]).features[0].assessment.summary.score, null);
+  // Chosen by hand: the unread item is said in a note, and the plan of the repository is not opened.
+  assert.deepEqual([byHand.gaps.incomplete, byHand.gaps.listed, byHand.gaps.possible?.length], [['The plan "specs/plan.md" was not read.'], [], 1]);
+  assert.equal(typeof json([capture, '--profile', chosen, '--feature', '901', '--plan-file', await file('p.md', PLAN)]).features[0].assessment.summary.score, 'number');
   // A feature without chosen items is the whole default one.
   const bare = await file('bare.json', profile({ features: [{ id: '901' }] }));
   assert.equal(json([capture, '--profile', bare]).features[0].gaps.incomplete.some((line: string) => line.includes('LAB-2')), true);
@@ -246,8 +242,12 @@ test('a feature chosen by hand names an unread item under one of its members, an
   const orphan = lab();
   orphan.items = [...orphan.items, { ...item('905', 'requirement', undefined, [], SPEC), coverage: 'partial', parent: { coverage: 'unknown' } }];
   orphan.coverage = 'partial';
-  const [alone] = json([await file('orphan.json', orphan), '--profile', await profileFile('orphan-profile.json', [{ id: '905', items: ['903'] }])]).features;
-  assert.ok(alone.unread.some((entry: { reason: string }) => entry.reason === 'parent-unknown'), JSON.stringify(alone.unread));
+  // Only a feature that nobody chose asks for the parent of the item that names it.
+  const path = await file('orphan.json', orphan);
+  const asks = async (features: object[]) => json([path, '--profile', await profileFile('orphan-profile.json', features)]).features[0]
+    .unread.some((entry: { reason: string }) => entry.reason === 'parent-unknown');
+  assert.equal(await asks([{ id: '905', items: ['903'] }]), false);
+  assert.equal(await asks([{ id: '905' }]), true);
 });
 
 test('items that were read and are in no feature of the profile are named, and the default features are replaced', async () => {
@@ -362,13 +362,52 @@ test('an incomplete result with a total says so, lists what is only listed, and 
   assert.match(report, /## Left out, or read with a caveat\n\n- [^\n]*999/);
 });
 
-// Text that was not read leaves I1.1 unknown, so no capture gives a total with a gap: the rule is checked on a result that has both.
-test('a total with a gap that does not move it says that the assessment is incomplete, in the text and in the report', async () => {
-  const capture = { ...lab(), items: [...lab().items, item('904', 'requirement', '901', [], PLAN)] };
-  const choices = assessmentChoices(capture, { feature: '901', planItem: '904' });
-  const [result] = await assessLifecycle(capture, choices.profile, choices.features);
-  const gap = { ...result, unread: [{ roles: ['spec' as const], reason: 'forbidden' as const, itemIds: ['903'] }] };
-  const whole = /The total does not include text that was not read/;
-  for (const output of [lifecycleSummary(capture, [gap], 'en', choices), lifecycleReport(gap, 'en')]) assert.match(output, /\d+\/30[^]*The total does not include text that was not read/);
-  assert.doesNotMatch(lifecycleSummary(capture, [result], 'en', choices) + lifecycleReport(result, 'en'), whole);
+test('an unread item without a known place blocks a default feature, and is only noted in one that a profile writes', async () => {
+  const capture = await file('noted.json', lab(RISK)), plan = await file('noted-plan.md', PLAN);
+  const args = [capture, '--feature', '901', '--plan-file', plan];
+  const [whole] = json(args).features;
+  assert.deepEqual([whole.assessment.summary.score, whole.gaps.possible], [null, undefined]);
+  assert.match(ok(args), /choose the items of this feature by hand\./);
+  const written = [...args, '--profile', await profileFile('noted-profile.json', feature901)];
+  const [text, , report] = await surfaces(written, 'noted.md');
+  const [result] = json(written).features;
+  assert.equal(typeof result.assessment.summary.score, 'number');
+  assert.deepEqual([result.gaps.incomplete, result.gaps.listed], [[], []]);
+  assert.deepEqual(result.gaps.possible, ['Note: 1 item not read (type not mapped, type "Risk"): "LAB-2". It may belong to this feature. The profile chose the items of this feature, so it does not block the total.']);
+  assert.match(text, /\nScore: \d+\/30 [^\n]*\nNote: 1 item not read [^\n]*"LAB-2"[^\n]*does not block the total\.\n/);
+  assert.match(report, /\nNote: 1 item not read [^\n]*`LAB-2`[^\n]*does not block the total\./);
+  assert.doesNotMatch(text + report, /\nIncomplete\n|## Incomplete/);
+  assert.match(ok([...written, '--language', 'es']), /\nNota: 1 elemento sin leer [^\n]*"LAB-2"\. Puede ser de esta feature\. [^\n]*no bloquea el total\./);
+  // Without items, the feature of a profile is the default one.
+  const [bare] = json([...args, '--profile', await profileFile('noted-bare.json', [{ id: '901' }])]).features;
+  assert.deepEqual([bare.assessment.summary.score, bare.gaps.possible], [null, undefined]);
+});
+
+test('a certain gap blocks the total of a feature that a profile writes, beside its note', async () => {
+  const held = lab(RISK), plan = await file('certain-plan.md', PLAN);
+  const named = { ...held, items: [item('901', 'specification', undefined, ['903', '977'], SPEC), held.items[1]] };
+  const parented = lab([...RISK!, { reason: 'limit', itemIds: ['978'], count: 1, parents: [{ coverage: 'observed', id: '903', itemIds: ['978'] }] }]);
+  const above = { ...held, items: [held.items[0], item('903', 'task', '970', [], TASKS)] };
+  for (const [name, capture, features, gap] of [
+    ['child', named, feature901, /977/], ['parented', parented, feature901, /978/], ['above', above, feature901, /970/],
+    ['member', held, [{ id: '901', items: ['903', '902'] }], /LAB-2/],
+  ] as const) {
+    const [result] = json([await file(`certain-${name}.json`, capture), '--feature', '901', '--plan-file', plan,
+      '--profile', await profileFile(`certain-${name}-profile.json`, [...features])]).features;
+    assert.equal(result.assessment.summary.score, null, name);
+    assert.match(result.gaps.incomplete.join('\n'), gap, name);
+    assert.equal(result.gaps.possible?.length ?? 0, name === 'member' ? 0 : 1, name);
+  }
+});
+
+test('the note names a few items in the terminal and all of them in the report and the data', async () => {
+  const ids = Array.from({ length: 14 }, (_, index) => String(950 + index));
+  const capture = await file('many-unplaced.json', lab([{ reason: 'limit', itemIds: ids, count: 14 }]));
+  const args = [capture, '--feature', '901', '--plan-file', await file('many-unplaced-plan.md', PLAN),
+    '--profile', await profileFile('many-unplaced-profile.json', feature901)];
+  const [text, data, report] = await surfaces(args, 'many-unplaced.md');
+  assert.match(text, /\nNote: 14 items not read [^\n]*"961", and 2 more\. They may belong/);
+  assert.doesNotMatch(text, /"963"/);
+  assert.match(data, /963/);
+  assert.match(report, /`963`/);
 });

@@ -307,12 +307,12 @@ test('an item whose place is not known names its type and the ways out', async (
     .filter(line => !/plan|tasks|tareas/.test(line));
   const risk: Unread = { reason: 'type-not-mapped', type: { name: 'Risk' }, itemIds: ['8', '9'], count: 2 };
   assert.deepEqual(await gaps(risk), ['2 items not read (type not mapped, type "Risk"): "8", "9". They may belong to this feature. ' +
-    'Map the type in the `types` of a source profile and capture again.']);
+    'Map the type in the `types` of a source profile and capture again, or choose the items of this feature by hand.']);
   assert.deepEqual(await gaps(risk, 'es'), ['2 elementos sin leer (tipo sin asignar, tipo "Risk"): "8", "9". Pueden ser de esta feature. ' +
-    'Asigna el tipo en `types` de un perfil de fuente y captura de nuevo.']);
+    'Asigna el tipo en `types` de un perfil de fuente y captura de nuevo, o elige a mano los elementos de esta feature.']);
   // No profile reads an item that did not arrive, or whose type has no name.
   for (const entry of [{ reason: 'not-received', itemIds: ['9'], count: 1 }, { reason: 'type-not-mapped', itemIds: ['9'], count: 1 }] as Unread[])
-    assert.match((await gaps(entry))[0], /: "9"\. It may belong to this feature\. Capture again once it can be read\.$/);
+    assert.match((await gaps(entry))[0], /: "9"\. It may belong to this feature\. Choose the items of this feature by hand\.$/);
   assert.match((await gaps({ ...risk, type: { name: 'REDACTED' } }))[0], /type not sent by the provider \(recorded as "REDACTED"\)/);
   // One that a member names as its child has a place, so it is told apart from one of the same type that has none.
   const placed = open('1');

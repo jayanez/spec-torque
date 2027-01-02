@@ -109,7 +109,9 @@ function captureTree(snapshot: SourceSnapshotV1) {
     return { id, ...members.size && { items: [...members] }, ...mayHoldMore && { unplaced }, ...parentUnknown && { parentUnknown } };
   };
   /** A feature whose items a person wrote. What the capture names under them and does not hold stays in, and so does what
-   *  it names above them: the person could not see it. An item that was read and left out was their decision. */
+   *  it names above them: the person could not see it. An item that was read and left out was their decision. So is what an
+   *  item without a known place may add: it is said and leaves the total, as Jira never sends all the links of an issue
+   *  and there would be no way out. An unknown parent is asked only of a feature that nobody chose. */
   const written = (id: string, items: readonly string[]) => {
     const members = new Set([id, ...items]), chosen = [...members];
     // A set visits what is added while it is walked, and nothing twice.
@@ -117,12 +119,12 @@ function captureTree(snapshot: SourceSnapshotV1) {
     for (const member of chosen) {
       for (let at = above.get(member); at !== undefined && !read.has(at) && !ineligible.has(at) && !members.has(at); at = above.get(at)) members.add(at);
     }
-    return choice(id, members);
+    const { parentUnknown: _, unplaced: possible, ...chosenByHand } = choice(id, members);
+    return { ...chosenByHand, ...possible && { possible } };
   };
   return { read, features, choice, written };
 }
 
-/**
 /**
  * The features of a capture, in its order: each one is the nearest specification above its items, and an item with none
  * above is its own. What was not read stays in: a parent that the capture names and does not hold is the feature of its
@@ -171,8 +173,8 @@ export interface LeftOut { outside: string[]; broken: string[] }
 
 /**
  * The fields to read and the features to assess. The features that the profile chooses come before the default ones. A
- * feature whose items nobody chose is the default one as a whole, and one whose items a person wrote has the same gaps:
- * without them an incomplete result would look complete. A plan is asked for one feature, so it needs `feature`.
+ * feature whose items nobody chose is the default one as a whole, and one whose items a person wrote keeps its certain
+ * gaps: without them an incomplete result would look complete. A plan is asked for one feature, so it needs `feature`.
  */
 export function assessmentChoices(snapshot: SourceSnapshotV1, { profile, feature, planItem, planFile }: AssessmentRequest = {}):
   { profile: SourceProfileV1; features: FeatureChoice[] } & LeftOut {

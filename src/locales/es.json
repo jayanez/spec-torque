@@ -35,8 +35,8 @@
         "unplaced_one": "Puede ser de esta feature.",
         "unplaced_other": "Pueden ser de esta feature.",
         "mapType": "Asigna el tipo en `types` de un perfil de fuente y captura de nuevo.",
-        "captureAgain_one": "Captura de nuevo cuando se pueda leer.",
-        "captureAgain_other": "Captura de nuevo cuando se puedan leer.",
+        "mapOrChoose": "Asigna el tipo en `types` de un perfil de fuente y captura de nuevo, o elige a mano los elementos de esta feature.",
+        "choose": "Elige a mano los elementos de esta feature.",
         "description": "Descripción",
         "reproSteps": "Pasos para reproducir",
         "projectFields": "Campos del Project",
@@ -56,7 +56,8 @@
       "withoutIds_other": "{{count}} líneas sin ID. El elemento tiene un ID estable: {{key}}.",
       "withheld_one": "No se muestra {{count}} hallazgo de {{practice}}: el texto sin leer podría contradecirlo.",
       "withheld_other": "No se muestran {{count}} hallazgos de {{practice}}: el texto sin leer podría contradecirlos.",
-      "totalIncomplete": "El total no incluye el texto sin leer, que no puede moverlo: esta evaluación está incompleta."
+      "possible_one": "Nota: {{entry}}. Puede ser de esta feature. El perfil eligió los elementos de esta feature, así que no bloquea el total.",
+      "possible_other": "Nota: {{entry}}. Pueden ser de esta feature. El perfil eligió los elementos de esta feature, así que no bloquean el total."
     },
     "reconcile": {
       "forbidden": "Sin acceso: una captura indica que no había permiso para leerlo. Recupera el acceso y vuelve a capturar.",
