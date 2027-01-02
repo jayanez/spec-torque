@@ -2,7 +2,7 @@ import { analyze, definitionsIn, dimensionScore, ENGINE_VERSION, notEvaluatedIn,
 import { byCodePoint, contentHash } from './artifacts.js';
 import { PRACTICES } from './catalog.js';
 import { ConfirmationError, createConfirmation, type Confirmation, type ConfirmationInput } from './confirmation.js';
-import { render } from './i18n.js';
+import { render, t, type MessageKey, type Params } from './i18n.js';
 import { LimitError } from './limits.js';
 import { definedId } from './line-start.js';
 import { ineligibleCard, projectFieldsUnread, redactedCard, undisclosedCard, unprovenFormat, unreadOf, parentOf, type LifecycleItemV1, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
@@ -12,6 +12,13 @@ import {
   type LineOrigin, type ProjectedDocument,
 } from './lifecycle-projection.js';
 import type { Artifact, Assessment, PracticeResult, Role } from './types.js';
+
+/** A feature that the analyzer cannot take. The message is English, and a surface can localize it and name the feature. */
+export class FeatureLimitError extends LimitError {
+  constructor(readonly feature: string, readonly messageKey: MessageKey, readonly params: Params) {
+    super('analysis', t('en', messageKey, { ...params, feature }));
+  }
+}
 
 /** A feature to assess: its members are `id` and `items`. */
 export interface FeatureChoice {
@@ -359,13 +366,13 @@ async function assessFeature(snapshot: SourceSnapshotV1, profile: SourceProfileV
 
   const own = new Set([...members, ...chosen === undefined ? [] : [chosen]].map(id => `${itemPath(snapshot.source, id)}.md`));
   const outside = specDefinitions.filter(definition => !own.has(definition.path));
-  const refuse = (reason: string) => { throw new LimitError('analysis', `Feature ${feature.id}: ${reason}`); };
+  const refuse = (messageKey: MessageKey, params: Params) => { throw new FeatureLimitError(feature.id, messageKey, params); };
   // The limit is the analyzer's own, for local files too, so a plan counts like any other document.
   if (parts.length > 500) refuse(parts.length === 501 && parts.some(part => part.role === 'plan')
-    ? 'the plan does not fit: with it there are 501 documents; the analysis limit is 500. Choose fewer items.'
-    : `${parts.length} documents; the analysis limit is 500.`);
+    ? 'lifecycle.assess.limitPlan' : 'lifecycle.assess.limitDocuments', { count: parts.length });
   for (const { document, artifact } of parts) if (artifact.content.length > 1_000_000)
-    refuse(`${document ? `item ${document.itemId}` : artifact.path} has a document of ${artifact.content.length} characters; the analysis limit is 1000000.`);
+    refuse(document ? 'lifecycle.assess.limitItemSize' : 'lifecycle.assess.limitSize',
+      { name: document ? document.itemId : artifact.path, characters: artifact.content.length });
 
   return async () => {
     const run = (of: readonly Part[]) =>

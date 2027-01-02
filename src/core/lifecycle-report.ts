@@ -1,8 +1,9 @@
 // How the result of a feature of a provider is told (#488), the same in every surface: what was not read, which findings are
 // one group, which practices look for the form of a file, and the private report.
+import { displayOf, itemLabel, type LeftOut } from './lifecycle-defaults.js';
 import { label, render, t, type MessageKey } from './i18n.js';
 import { evidenceOrigin, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
-import { PROJECT_FIELDS_FIELD, snapshotJson, unreadText, visibleControls, type SourceSnapshotV1 } from './lifecycle.js';
+import { PROJECT_FIELDS_FIELD, snapshotJson, unreadText, visibleControls, type SourceSnapshotV1, ineligibleCard, undisclosedCard } from './lifecycle.js';
 import type { ProjectedDocument } from './lifecycle-projection.js';
 import { DESCRIPTION, REPRO_STEPS } from './lifecycle-provider.js';
 import { notEvaluatedList } from './lifecycle-review.js';
@@ -44,10 +45,10 @@ const ineligibleKeys = {
   'pull-request': 'lifecycle.assessment.ineligible.pull-request', archived: 'lifecycle.assessment.ineligible.archived',
 } as const satisfies Record<IneligibleCard['reason'], MessageKey>;
 
-/** What people call an item: its key, or its ID. */
+/** What people call an item in a sentence: its key, or its title, or its ID when it has neither. */
 const namesOf = (result: LifecycleAssessment) =>
   new Map([...result.unreadKeys.map(({ id, key }) => [id, key] as const),
-    ...[...result.documents.map(document => document.display), ...result.named].map(({ itemId, key }) => [itemId, key ?? itemId] as const)]);
+    ...[...result.documents.map(document => document.display), ...result.named].map(({ itemId, key, title }) => [itemId, key ?? title ?? itemId] as const)]);
 
 /**
  * Why a result has no total or an unknown practice, and what moves neither: what was left out, and the fields read as HTML
@@ -56,7 +57,6 @@ const namesOf = (result: LifecycleAssessment) =>
  */
 export function assessmentGaps(result: LifecycleAssessment, language: Language, show: (name: string) => string = snapshotJson): { incomplete: string[]; listed: string[] } {
   const names = namesOf(result);
-  const titles = new Map(result.named.map(({ itemId, title }) => [itemId, title]));
   const name = (id: string) => show(names.get(id) ?? id);
   const criteria = new Set(result.documents.flatMap(document => document.fields.filter(field => field.role === 'criteria').map(field => field.fieldId)));
   const fieldName = (id: string) => id === DESCRIPTION ? t(language, 'lifecycle.assessment.unread.description')
@@ -75,8 +75,7 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
       ? t(language, 'lifecycle.notRead.typeNotSentAs', { type: show(type.name) }) : t(language, 'lifecycle.notRead.type', { type: show(type.name) }) }) };
     if (fieldId !== undefined) return t(language, 'lifecycle.assessment.unread.field', { ...words, field: fieldName(fieldId), count: itemIds.length, items });
     if (parentOf) {
-      const [id] = itemIds, known = names.get(id) !== id ? names.get(id) : undefined;
-      const readable = known ?? titles.get(id);
+      const [id] = itemIds, readable = names.get(id) !== id ? names.get(id) : undefined;
       return t(language, 'lifecycle.assessment.unread.parentNotRead', { ...words, items: parentOf.map(name).join(', '),
         parent: readable === undefined ? `ID ${show(id)}` : show(readable) });
     }
@@ -89,7 +88,7 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
     const mappable = entry.reason === 'type-not-mapped' && entry.type !== undefined;
     if (!mappable && !entry.unplaced) return sentence(entry);
     return [sentence(entry) + '.', ...entry.unplaced ? [t(language, 'lifecycle.assessment.unread.unplaced', { count: entry.itemIds.length })] : [],
-      t(language, !entry.unplaced ? 'lifecycle.assessment.unread.mapType' : mappable ? 'lifecycle.assessment.unread.mapOrChoose' : 'lifecycle.assessment.unread.choose')].join(' ');
+      mappable ? t(language, 'lifecycle.assessment.unread.mapType') : t(language, 'lifecycle.assessment.unread.captureAgain', { count: entry.itemIds.length })].join(' ');
   };
   // One sentence for the same gap of several items.
   const groups = new Map<string, UnreadText>();
@@ -172,9 +171,9 @@ export function lifecycleReport(result: LifecycleAssessment, language: Language)
   const list = (lines: string[]) => lines.map(line => '- ' + line);
   const section = (heading: string, lines: string[]) => lines.length ? [`## ${heading}`, '', ...lines, ''] : [];
   const roles = new Map(assessment.artifacts.map(artifact => [artifact.path, artifact.role]));
-  const title = documents.find(document => document.itemId === result.itemId)?.display.title;
+  const head = documents.find(document => document.itemId === result.itemId)?.display;
   return reportText([
-    `# ${t(language, 'lifecycle.assessment.title', { name: title === undefined ? item(result.itemId) : code(title) })}`, '',
+    `# ${t(language, 'lifecycle.assessment.title', { name: head?.title === undefined ? item(result.itemId) : head.key === undefined ? itemLabel(head, true, code, code) : code(head.title) })}`, '',
     t(language, 'lifecycle.assessment.private', { count: new Set(documents.map(document => document.itemId)).size }), '',
     t(language, 'lifecycle.assessment.source', { provider: source.provider, origin: code(source.origin), project: code(source.projectId), scope: code(identity.scope) }),
     t(language, 'lifecycle.assessment.captured', { at: result.captured.at, revision: code(result.captured.revision.value) }),
@@ -185,7 +184,8 @@ export function lifecycleReport(result: LifecycleAssessment, language: Language)
     parts.disclaimer, '',
     ...section(t(language, 'lifecycle.assessment.incomplete'), list(gaps.incomplete)),
     ...section(t(language, 'lifecycle.assessment.items'), list(documents.map(({ path, display }) =>
-      [item(display.itemId), ...display.title === undefined ? [] : [code(display.title)], label(language, 'role', roles.get(path)!)].join(' · ')))),
+      [...display.key === undefined && display.title !== undefined ? [] : [item(display.itemId)],
+        ...display.title === undefined ? [] : [code(display.title)], label(language, 'role', roles.get(path)!)].join(' · ')))),
     ...section(t(language, 'lifecycle.assessment.listed'), list(gaps.listed)),
     ...parts.dimensions, '', view.barLegend, '',
     ...parts.practices, '',
@@ -212,18 +212,19 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
   const gaps = assessmentGaps(result, language);
   const { withoutIds, others } = groupFindings(result);
   const notChecked = notEvaluatedList(result.notEvaluated, language);
-  const title = result.documents.find(document => document.itemId === result.itemId)?.display.title;
+  const displays = new Map(result.documents.map(({ display }) => [display.itemId, display]));
+  const named = (id: string, withId?: boolean) => displays.has(id) ? itemLabel(displays.get(id)!, withId) : item(id);
   const section = (heading: string, lines: string[]) => lines.length ? [heading, ...lines.map(line => '- ' + line)] : [];
   const findings = [
     ...withoutIds.map(group => `I1.2 ${t(language, 'lifecycle.assessment.withoutIds', { count: group.findings.length, key: item(group.item.itemId) })}`),
     ...others.map(finding => oneLine(`${finding.practiceId} ${message(finding, 'message')} (${position(finding.evidence[0].path, finding.evidence[0].line)})`)),
   ];
   return [
-    t(language, 'lifecycle.assess.feature', { name: [item(result.itemId), ...title === undefined ? [] : [snapshotJson(title)]].join(' · ') }),
+    t(language, 'lifecycle.assess.feature', { name: named(result.itemId) }),
     ...scoreLines(reportParts(result.assessment, language).score, result, gaps.incomplete, language).filter(Boolean),
     ...view.dimensionLines(result.assessment),
-    t(language, 'lifecycle.assess.items', { items: result.documents.map(document => item(document.itemId)).join(', ') }),
-    t(language, 'lifecycle.assess.plan', { plan: plan === null ? t(language, 'lifecycle.assessment.planNone') : plan.from === 'item' ? item(plan.itemId) : oneLine(plan.path) }),
+    t(language, 'lifecycle.assess.items', { items: result.documents.map(document => named(document.itemId, false)).join(', ') }),
+    t(language, 'lifecycle.assess.plan', { plan: plan === null ? t(language, 'lifecycle.assessment.planNone') : plan.from === 'item' ? named(plan.itemId, false) : oneLine(plan.path) }),
     ...section(t(language, 'lifecycle.assessment.incomplete'), gaps.incomplete),
     ...section(t(language, 'lifecycle.assessment.listed'), gaps.listed),
     ...notChecked ? [t(language, 'lifecycle.assessment.notChecked', { list: notChecked })] : [],
@@ -232,34 +233,83 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
   ];
 }
 
-/** The results of a capture for a terminal, one per feature and no total of the capture. Without features, what was not
- *  read is still named. */
-export function lifecycleSummary(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], language: Language): string {
-  const head = [titleLine(PRODUCT_VERSION, t(language, 'lifecycle.assess.title', { provider: snapshot.source.provider, scope: snapshotJson(snapshot.scope) })),
-    t(language, 'lifecycle.assessment.captured', { at: snapshot.capturedAt, revision: snapshotJson(snapshot.revision.value) }).slice(2)];
-  if (!results.length) return [...head, t(language, 'lifecycle.assess.noFeatures'), ...(snapshot.unread ?? []).map(entry => unreadText(entry, language))].join('\n');
-  return [...head, t(language, 'lifecycle.assess.features', { count: results.length }),
-    ...results.flatMap(result => ['', ...featureSummary(result, language)]), '', presentation(language).barLegend].join('\n');
+/** How many items the summary lists by name. */
+const SHOWN_ITEMS = 12;
+
+/**
+ * What belongs to the capture and to no result: what the profile leaves out and, without results, why there is nothing to
+ * assess. `full` lists every item, as a report and the data do.
+ */
+function captureNotes(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], { outside, broken }: LeftOut, language: Language,
+  { full = false, plain, quoted }: { full?: boolean; plain?: (text: string) => string; quoted?: (text: string) => string } = {}): string[] {
+  const items = new Map(snapshot.items.map(item => [item.id, item]));
+  const named = (id: string) => itemLabel(displayOf(items.get(id)!), undefined, plain, quoted);
+  const lines: string[] = [];
+  if (outside.length) {
+    const shown = outside.slice(0, full ? outside.length : SHOWN_ITEMS).map(named).join(', ');
+    const rest = full ? 0 : outside.length - SHOWN_ITEMS;
+    lines.push(t(language, 'lifecycle.assess.outside', { count: outside.length,
+      items: rest > 0 ? t(language, 'lifecycle.assess.andMore', { items: shown, rest }) : shown }));
+  }
+  lines.push(...broken.map(id => t(language, 'lifecycle.assess.broken', { feature: named(id) })));
+  if (results.length) return lines;
+  const { provider } = snapshot.source;
+  lines.push(...(snapshot.unread ?? []).map(entry => unreadText(entry, language)));
+  if (snapshot.schemaVersion === '1.0') lines.push(t(language, 'lifecycle.assess.notRecorded'));
+  else if (snapshot.coverage !== 'complete' && !snapshot.unread?.length) lines.push(t(language, 'lifecycle.assess.partialCapture'));
+  for (const item of snapshot.items) {
+    const reason = ineligibleCard(provider, item);
+    if (reason) lines.push(t(language, ineligibleKeys[reason], { item: named(item.id) }));
+    else if (undisclosedCard(provider, item)) lines.push(t(language, 'lifecycle.assess.hidden', { item: named(item.id) }));
+  }
+  return lines;
 }
 
-/** The Markdown reports of several features, one after another. */
-export const lifecycleReports = (results: readonly LifecycleAssessment[], language: Language) =>
-  results.map(result => lifecycleReport(result, language)).join('\n');
+/** The results of a capture for a terminal, one per feature and no total of the capture. Without features, what was not
+ *  read is still named. */
+export function lifecycleSummary(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], language: Language, leftOut: LeftOut): string {
+  const head = [titleLine(PRODUCT_VERSION, t(language, 'lifecycle.assess.title', { provider: snapshot.source.provider, scope: snapshotJson(snapshot.scope) })),
+    t(language, 'lifecycle.assessment.captured', { at: snapshot.capturedAt, revision: snapshotJson(snapshot.revision.value) }).slice(2),
+    results.length ? t(language, 'lifecycle.assess.features', { count: results.length }) : t(language, 'lifecycle.assess.noFeatures'),
+    ...captureNotes(snapshot, results, leftOut, language)];
+  if (!results.length) return head.join('\n');
+  return [...head, ...results.flatMap(result => ['', ...featureSummary(result, language)]), '', presentation(language).barLegend].join('\n');
+}
+
+/** The Markdown reports of several features, one after another, and what the profile leaves out. */
+export const lifecycleReports = (snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], language: Language, leftOut: LeftOut) =>
+  [...results.map(result => lifecycleReport(result, language)),
+    ...captureNotes(snapshot, results, leftOut, language, { full: true, plain: code, quoted: code }).map(line => line + '\n')].join('\n');
 
 /**
  * The results of a capture as data, in English as the assessment is. It holds the text of provider items, and says so.
  * There is no total of the capture. What was not read carries the names that people use for it.
  */
-export function lifecycleRecord(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[]) {
+export function lifecycleRecord(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], leftOut: LeftOut) {
   const { provider, origin, projectId } = snapshot.source;
+  const items = new Map(snapshot.items.map(item => [item.id, item]));
+  const describe = (id: string) => {
+    const display = displayOf(items.get(id)!);
+    const { itemId: _, ...names } = display;
+    return { id, ...names, name: itemLabel(display) };
+  };
   return {
     schemaVersion: '1.0' as const, containsPrivateText: true as const,
     source: { provider, origin, projectId }, scope: snapshot.scope, captured: { at: snapshot.capturedAt, revision: snapshot.revision },
+    captureCoverage: snapshot.coverage,
+    unread: (snapshot.unread ?? []).map(entry => {
+      const keys = new Map(entry.keys?.map(({ id, key }) => [id, key]));
+      return { ...entry, names: entry.itemIds.map(id => keys.get(id) ?? id) };
+    }),
+    outsideFeatures: leftOut.outside.map(describe), brokenFeatures: leftOut.broken.map(describe),
+    notes: captureNotes(snapshot, results, leftOut, 'en', { full: true }),
     features: results.map(result => {
       const names = namesOf(result);
       const { unreadKeys: _, unread, ...rest } = result;
+      const display = result.documents.find(document => document.itemId === result.itemId)?.display;
       return {
-        ...rest, key: names.get(result.itemId) ?? result.itemId,
+        ...rest, key: display?.key ?? result.unreadKeys.find(entry => entry.id === result.itemId)?.key ?? result.itemId,
+        ...display?.title !== undefined && { title: display.title },
         unread: unread.map(entry => ({ ...entry, names: entry.itemIds.map(id => names.get(id) ?? id) })),
         gaps: assessmentGaps(result, 'en'),
       };

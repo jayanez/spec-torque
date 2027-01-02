@@ -35,8 +35,8 @@
         "unplaced_one": "Puede ser de esta feature.",
         "unplaced_other": "Pueden ser de esta feature.",
         "mapType": "Asigna el tipo en `types` de un perfil de fuente y captura de nuevo.",
-        "mapOrChoose": "Asigna el tipo en `types` de un perfil de fuente y captura de nuevo, o elige a mano los elementos de esta feature.",
-        "choose": "Elige a mano los elementos de esta feature.",
+        "captureAgain_one": "Captura de nuevo cuando se pueda leer.",
+        "captureAgain_other": "Captura de nuevo cuando se puedan leer.",
         "description": "Descripción",
         "reproSteps": "Pasos para reproducir",
         "projectFields": "Campos del Project",
@@ -589,7 +589,21 @@
       "findings_one": "{{count}} hallazgo",
       "findings_other": "{{count}} hallazgos",
       "more_one": "{{count}} hallazgo más: exporta el informe con --output.",
-      "more_other": "{{count}} hallazgos más: exporta el informe con --output."
+      "more_other": "{{count}} hallazgos más: exporta el informe con --output.",
+      "ambiguous": "{{name}} nombra más de un elemento: {{list}}. Indica su ID.",
+      "outside_one": "{{count}} elemento leído no está en ninguna feature del perfil: {{items}}.",
+      "outside_other": "{{count}} elementos leídos no están en ninguna feature del perfil: {{items}}.",
+      "andMore": "{{items}}, y {{rest}} más",
+      "broken": "El perfil elige {{feature}} sin elementos, y no encabeza ninguna feature por defecto: no se ha evaluado. Enumera sus elementos en el perfil.",
+      "notRecorded": "Esta captura es 1.0, que no registró lo que dejó fuera.",
+      "partialCapture": "Esta captura es parcial y no dice qué quedó fuera.",
+      "hidden": "No se recibió el contenido de la tarjeta {{item}}.",
+      "exists": "{{path}} ya existe y no se reemplaza. Indica otra ruta.",
+      "noFolder": "No se pudo escribir {{path}}: su carpeta no existe.",
+      "limitDocuments": "Feature {{feature}}: {{count}} documentos; el límite del análisis es 500.",
+      "limitPlan": "Feature {{feature}}: el plan no cabe: con él hay {{count}} documentos; el límite del análisis es 500. Elige menos elementos.",
+      "limitItemSize": "Feature {{feature}}: el elemento {{name}} tiene un documento de {{characters}} caracteres; el límite del análisis es 1000000.",
+      "limitSize": "Feature {{feature}}: {{name}} tiene un documento de {{characters}} caracteres; el límite del análisis es 1000000."
     }
   },
   "ui": {

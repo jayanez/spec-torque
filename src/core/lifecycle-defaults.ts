@@ -3,7 +3,7 @@
 import { byCodePoint } from './artifacts.js';
 import type { FeatureChoice } from './lifecycle-assessment.js';
 import type { MessageKey, Params } from './i18n.js';
-import { ineligibleCard, linksOf, parentOf, snapshotJson, undisclosedCard, unreadOf, type SourceSnapshotV1 } from './lifecycle.js';
+import { ineligibleCard, linksOf, parentOf, snapshotJson, undisclosedCard, unreadOf, visibleControls, type LifecycleItemV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
 import { DESCRIPTION } from './lifecycle-provider.js';
 
@@ -35,14 +35,8 @@ export function defaultProfile(snapshot: SourceSnapshotV1): SourceProfileV1 {
   };
 }
 
-/**
- * The features of a capture, in its order: each one is the nearest specification above its items, and an item with none
- * above is its own. What was not read stays in: a parent that the capture names and does not hold is the feature of its
- * children, a child that only its parent names is a member, one whose parent the capture records goes where its parent is,
- * and an item whose place is not known goes in `unplaced` of every feature whose children are not all known, in one list
- * that they share. A pull request or an archived card is in none.
- */
-export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
+/** What the capture says about the place of each item: where what was not read goes, and what has no place. */
+function captureTree(snapshot: SourceSnapshotV1) {
   const { provider } = snapshot.source;
   const undisclosed = new Set(snapshot.items.filter(item => undisclosedCard(provider, item)).map(item => item.id));
   const ineligible = new Set(snapshot.items.filter(item => ineligibleCard(provider, item)).map(item => item.id));
@@ -94,13 +88,18 @@ export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
     const parent = above.get(top);
     return notRead.has(top) && (parent === undefined ? !alone.has(top) : !ineligible.has(parent));
   };
-  for (const id of new Set([...named.filter(target => !read.has(target) && !ineligible.has(target)), ...missed])) {
-    if (alone.has(id)) continue;
+  const targets = new Set([...named.filter(target => !read.has(target) && !ineligible.has(target)), ...missed].filter(id => !alone.has(id)));
+  /** What was not read, by the item directly above it. */
+  const below = new Map<string, string[]>();
+  for (const id of targets) {
+    const parent = above.get(id);
+    if (parent !== undefined) { const known = below.get(parent); if (known) known.push(id); else below.set(parent, [id]); }
     const top = featureOf(id), feature = above.has(id) ? features.get(top) : undefined;
     if (feature) feature.add(id); else if (!above.has(id) || endsUnknown(top)) unplaced.push(id);
   }
   const childrenKnown = (id: string) => { const item = read.get(id); return item !== undefined && linksOf(item).coverage === 'observed'; };
-  return [...features].map(([id, members]) => {
+  /** A feature with these members, and what is not known about it. */
+  const choice = (id: string, members: Set<string>): FeatureChoice => {
     const mayHoldMore = unplaced.length > 0 && ![...members].every(childrenKnown);
     members.delete(id);
     const item = read.get(id);
@@ -108,7 +107,48 @@ export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
     const parentUnknown = snapshot.schemaVersion === '1.1' && item !== undefined && item.kind !== 'specification' && !above.has(id) &&
       parentOf(item).coverage !== 'absent';
     return { id, ...members.size && { items: [...members] }, ...mayHoldMore && { unplaced }, ...parentUnknown && { parentUnknown } };
-  });
+  };
+  /** A feature whose items a person wrote. What the capture names under them and does not hold stays in, and so does what
+   *  it names above them: the person could not see it. An item that was read and left out was their decision. */
+  const written = (id: string, items: readonly string[]) => {
+    const members = new Set([id, ...items]), chosen = [...members];
+    // A set visits what is added while it is walked, and nothing twice.
+    for (const member of members) for (const child of below.get(member) ?? []) members.add(child);
+    for (const member of chosen) {
+      for (let at = above.get(member); at !== undefined && !read.has(at) && !ineligible.has(at) && !members.has(at); at = above.get(at)) members.add(at);
+    }
+    return choice(id, members);
+  };
+  return { read, features, choice, written };
+}
+
+/**
+/**
+ * The features of a capture, in its order: each one is the nearest specification above its items, and an item with none
+ * above is its own. What was not read stays in: a parent that the capture names and does not hold is the feature of its
+ * children, a child that only its parent names is a member, one whose parent the capture records goes where its parent is,
+ * and an item whose place is not known goes in `unplaced` of every feature whose children are not all known, in one list
+ * that they share. A pull request or an archived card is in none.
+ */
+export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
+  const tree = captureTree(snapshot);
+  return [...tree.features].map(([id, members]) => tree.choice(id, new Set(members)));
+}
+
+/** What people call a captured item. */
+export function displayOf(item: LifecycleItemV1): ItemName {
+  const title = item.fields.find(field => field.id === 'title');
+  return { itemId: item.id, ...item.key !== undefined && { key: item.key }, ...title?.coverage === 'observed' && { title: title.evidence.original } };
+}
+export interface ItemName { itemId: string; key?: string; title?: string }
+
+/** An item by its readable key and its title, and by its ID when it has neither. `withId` adds the ID, for a person who
+ *  has to give it. `plain` writes a key and `quoted` any other provider text. */
+export function itemLabel({ itemId, key, title }: ItemName, withId = key === undefined,
+  plain = (text: string) => visibleControls(text).replace(/\s+/g, ' '), quoted: (text: string) => string = snapshotJson): string {
+  if (key === undefined && title === undefined) return quoted(itemId);
+  const words = [...key === undefined ? [] : [plain(key)], ...title === undefined ? [] : [quoted(title)]].join(' ');
+  return withId ? `${words} (ID ${quoted(itemId)})` : words;
 }
 
 /** What a person asks to assess, in any surface. `feature` and `planItem` name an item by its ID or by its key. A plan
@@ -125,49 +165,68 @@ export class LifecycleChoiceError extends Error {
   constructor(readonly messageKey: MessageKey, readonly params: Params) { super(messageKey); }
 }
 
+/** What a profile that chooses features leaves out: the items that were read and are in none of them, and the features
+ *  that it writes and that cannot be assessed. Every surface says both. */
+export interface LeftOut { outside: string[]; broken: string[] }
+
 /**
  * The fields to read and the features to assess. The features that the profile chooses come before the default ones. A
- * feature whose items nobody chose is the default one as a whole: its `unplaced` list and an unknown parent stay, as
+ * feature whose items nobody chose is the default one as a whole, and one whose items a person wrote has the same gaps:
  * without them an incomplete result would look complete. A plan is asked for one feature, so it needs `feature`.
  */
 export function assessmentChoices(snapshot: SourceSnapshotV1, { profile, feature, planItem, planFile }: AssessmentRequest = {}):
-  { profile: SourceProfileV1; features: FeatureChoice[] } {
+  { profile: SourceProfileV1; features: FeatureChoice[] } & LeftOut {
   if (profile) requireMatchingSource(snapshot, profile);
   const keys = new Map([...(unreadOf(snapshot) ?? []).flatMap(entry => entry.keys ?? []).map(({ id, key }) => [id, key] as const),
     ...snapshot.items.flatMap(item => item.key === undefined ? [] : [[item.id, item.key] as const])]);
-  const known = new Set([...snapshot.items.map(item => item.id), ...(unreadOf(snapshot) ?? []).flatMap(entry => entry.itemIds)]);
-  /** The ID that a name stands for: itself, or the only candidate with that key. */
+  const items = new Map(snapshot.items.map(item => [item.id, item]));
+  const label = (id: string, withId?: boolean) =>
+    itemLabel(items.has(id) ? displayOf(items.get(id)!) : { itemId: id, ...keys.has(id) && { key: keys.get(id) } }, withId);
+  const known = [...items.keys(), ...(unreadOf(snapshot) ?? []).flatMap(entry => entry.itemIds)];
+  /** The ID that a name stands for: itself, or else the only candidate with that key. */
   const idOf = (name: string, candidates: readonly string[]) => {
     if (candidates.includes(name)) return name;
-    const [id, ...more] = candidates.filter(candidate => keys.get(candidate) === name);
-    return more.length ? undefined : id;
+    const matches = [...new Set(candidates.filter(candidate => keys.get(candidate) === name))];
+    if (matches.length > 1) throw new LifecycleChoiceError('lifecycle.assess.ambiguous',
+      { name: snapshotJson(name), list: matches.map(id => label(id, true)).join(', ') });
+    return matches[0];
   };
+  const noMembers = (id: string) => new LifecycleChoiceError('lifecycle.assess.noMembers', { feature: snapshotJson(keys.get(id) ?? id) });
 
+  const tree = captureTree(snapshot);
   const defaults = new Map(defaultFeatures(snapshot).map(choice => [choice.id, choice]));
-  const chosen = new Map((profile?.features ?? []).map(({ id, items, plan }): [string, FeatureChoice] => {
-    if (items) return [id, { id, items, ...plan && { plan } }];
+  const chosen = new Map<string, FeatureChoice>(), broken: string[] = [];
+  for (const { id, items: written, plan } of profile?.features ?? []) {
     const whole = defaults.get(id);
     // One that the capture holds and that heads no default feature has members that nobody said.
-    if (!whole && snapshot.items.some(item => item.id === id))
-      throw new LifecycleChoiceError('lifecycle.assess.noMembers', { feature: snapshotJson(keys.get(id) ?? id) });
-    return [id, { ...whole ?? { id }, ...plan && { plan } }];
-  }));
+    if (!written && !whole && items.has(id)) { broken.push(id); continue; }
+    chosen.set(id, { ...written ? tree.written(id, written) : whole ?? { id }, ...plan && { plan } });
+  }
+  if (feature === undefined && broken.length) throw noMembers(broken[0]);
   const selected = chosen.size ? chosen : defaults;
 
   let features = [...selected.values()];
   if (feature !== undefined) {
     const all = new Map([...defaults, ...chosen]);
-    const id = idOf(feature, [...selected.keys()]) ?? idOf(feature, [...all.keys()]);
+    const id = idOf(feature, [...all.keys(), ...broken]);
+    if (id !== undefined && broken.includes(id)) throw noMembers(id);
     if (id === undefined) throw new LifecycleChoiceError('lifecycle.assess.unknownFeature',
-      { feature: snapshotJson(feature), list: [...selected.keys()].map(other => snapshotJson(keys.get(other) ?? other)).join(', ') });
+      { feature: snapshotJson(feature), list: [...selected.keys()].map(other => label(other)).join(', ') });
     let choice = all.get(id)!;
     if (planFile) choice = { ...choice, plan: { from: 'repository', ...planFile } };
     if (planItem !== undefined) {
-      const itemId = idOf(planItem, [...known]);
+      const itemId = idOf(planItem, known);
       if (itemId === undefined) throw new LifecycleChoiceError('lifecycle.assess.unknownPlanItem', { item: snapshotJson(planItem) });
       choice = { ...choice, plan: { from: 'item', itemId } };
     }
     features = [choice];
   }
-  return { profile: profile ?? defaultProfile(snapshot), features };
+
+  let outside: string[] = [];
+  if (profile?.features?.length) {
+    const placed = new Set([...chosen.values(), ...features].flatMap(({ id, items: members, plan }) =>
+      [...chosen.has(id) ? [id, ...members ?? []] : [], ...plan?.from === 'item' ? [plan.itemId] : []]));
+    outside = [...tree.read.keys()].filter(id => !placed.has(id));
+  }
+  return { profile: profile ?? defaultProfile(snapshot), features, outside, broken };
 }
