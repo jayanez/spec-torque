@@ -55,18 +55,19 @@ test('a project without a criteria field is read, and nothing about criteria is 
     '/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description&failFast=true']);
 });
 
-// Links never make an item partial, so what the Workbench says of the links of an item does not explain that it is.
+// Links never make an item partial: what explains it is that its dependencies were not read, which the capture records.
 for (const [name, issuelinks, links] of [
   ['a link without either issue', [{ type: { name: 'Relates' } }], 'partial'],
   ['links that cannot be read', 'unreadable', 'unknown'],
 ] as const) {
-  test('a Jira issue with ' + name + ' is partial for a cause that nothing names', async () => {
+  test('a Jira issue with ' + name + ' is partial because its dependencies were not read, and the Workbench says so', async () => {
     const capture = await read(lab({ fields: { issuelinks } }).fetcher);
     const [item] = capture.items;
     assert.equal(item.coverage, 'partial');
-    assert.deepEqual(relationGaps(item), [{ relation: 'links', coverage: links }]);
-    assert.equal(itemReading(item), 'extra');
-    assert.equal(summarize(capture).extra, 1);
+    assert.deepEqual(relationGaps(item), [{ relation: 'dependencies', coverage: 'unknown' }, { relation: 'links', coverage: links }]);
+    // The cause is named, so the item is not counted among those whose cause nobody knows.
+    assert.equal(itemReading(item), 'relations');
+    assert.equal(summarize(capture).extra, 0);
   });
 }
 

@@ -451,3 +451,10 @@ test('the Project fields of the chosen plan are listed once, whether it is a mem
     assert.deepEqual(result.unread.filter(entry => entry.fieldId === 'project-fields').map(entry => entry.itemIds), [['2']]);
   }
 });
+
+test('an unread item of another feature that is chosen as the plan is only the plan', async () => {
+  const open = (id: string): LifecycleItemV1 => ({ ...item(id, 'requirement', undefined, [], body('Why.')), links: { coverage: 'partial', entries: [] } });
+  const risk: Unread = { reason: 'type-not-mapped', type: { name: 'Risk' }, itemIds: ['8', '9'], count: 2, parents: [{ coverage: 'observed', id: '2', itemIds: ['8', '9'] }] };
+  const result = await assess(capture([open('1'), open('2')], undefined, [risk]), { plan: { from: 'item', itemId: '9' } });
+  assert.deepEqual(result.unread.map(entry => [entry.roles, entry.itemIds]), [[['plan'], ['9']], [[], ['8']]]);
+});

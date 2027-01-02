@@ -495,7 +495,11 @@ test('a profile that maps the repro steps is told that they are only read, and n
   assert.deepEqual(blockers, [{ itemId: '4', fieldId: repro, reason: 'read-only' }]);
   assert.match(describeMissingAccess(blockers, 'en'), /^"4" · "Microsoft\.VSTS\.TCM\.ReproSteps": .*only read/);
   assert.match(describeMissingAccess(blockers, 'es'), /^"4" · "Microsoft\.VSTS\.TCM\.ReproSteps": .*solo se lee/);
-  assert.deepEqual((await plan({ ...profile, fields: profile.fields.slice(1) })).blockers, []);
+  // Without that mapping there is nothing to say, also when the description is mapped and the repro steps are read with it.
+  for (const fields of [profile.fields.slice(1), [{ itemKind: 'requirement' as const, fieldId: 'body', role: 'requirement' as const }, profile.fields[1]]]) {
+    const other = await plan({ ...profile, fields });
+    assert.deepEqual([other.blockers, other.operations.length], [[], 1]);
+  }
 });
 
 test('the review of an Azure bug reads its repro steps as its description', async () => {
@@ -527,4 +531,22 @@ test('the parents of unread GitHub cards go before any link or card, and come ba
   const cut = await read(95_000, 12);
   assert.deepEqual([cut.limits.length, cut.capture.items.length < 12, cut.parents > 5], [1, true, true]);
   assert.ok(cut.bytes <= 1_000_000);
+  // The same cut, with room for the names of the cards and not for their parents.
+  const bare = Buffer.byteLength(snapshotJson({ ...cut.capture, unread: cut.capture.unread!.map(({ parents: _parents, ...entry }) => entry) }));
+  const kept = cut.capture.items.length, full = await read(95_000 + Math.floor((1_000_000 - bare - 300) / kept), 12);
+  assert.deepEqual([full.capture.items.length, full.parents], [kept, 0]);
+  assert.ok(full.bytes <= 1_000_000);
+});
+
+test('the parents and the keys of unread Jira issues leave out no issue', async () => {
+  const story = { id: '1', name: 'Story', subtask: false, hierarchyLevel: 0 }, risk = { id: '7', name: 'Riesgo', subtask: false, hierarchyLevel: 0 };
+  const types = Array.from({ length: 50 }, (_, index) => index < 10 ? story : risk);
+  const text = (length: number) => ({ type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x'.repeat(length) }] }] });
+  const read = async (length: number) => (await readJira(types, { fields: id => ({ customfield_10042: text(Number(id) > 10 ? 1 : 90_000), description: text(Number(id) > 10 ? 1 : length) }) })).capture;
+  const small = await read(1_000);
+  assert.deepEqual([small.items.length, small.unread![0].keys!.length], [10, 40]);
+  const bytes = Buffer.byteLength(snapshotJson({ ...small, unread: small.unread!.map(({ parents: _parents, keys: _keys, ...entry }) => entry) }));
+  // There is room for the names of the unread issues, and not for their keys.
+  const full = await read(1_000 + Math.floor((1_000_000 - bytes - 300) / 10));
+  assert.deepEqual([full.items.length, full.unread!.map(entry => [entry.count, entry.itemIds.length, entry.parents, entry.keys])], [10, [[40, 40, undefined, undefined]]]);
 });
