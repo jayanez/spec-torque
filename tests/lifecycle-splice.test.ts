@@ -136,9 +136,6 @@ test('ADF: what cannot go back exactly is only for copying', () => {
     [doc(para({ type: 'mention', attrs: { id: '1', text: '@Ann' } })), '@Ann', 'markup'],
     [doc(para({ ...text('https://x.test/'), marks: [{ type: 'link', attrs: { href: 'https://x.test/' } }] })), 'https://x.test/', 'markup'],
     [doc({ type: 'expand', attrs: { title: 'one' }, content: [para(text('two'))] }), 'one', 'markup'],
-    // A document that the provider should not send: a child that is no node, and a text node without text.
-    [doc({ type: 'expand', attrs: { title: 'one' }, content: [null] }), 'one', 'markup'],
-    [doc({ type: 'expand', attrs: { title: 'one' }, content: [{ type: 'text' }] }), 'one', 'markup'],
     [doc({ type: 'rule' }), '---', 'markup'],
     [doc(row), '| one |', 'table-row'],
     [doc({ type: 'codeBlock', content: [text('one')] }), 'one', 'code'],
@@ -150,6 +147,15 @@ test('ADF: what cannot go back exactly is only for copying', () => {
   ] as const) assert.equal(reason('adf-json', original, line, line + ' more'), expected, original);
   // Two lines of a heading that read alike: the first one is not the whole line.
   assert.equal(reason('adf-json', doc({ type: 'heading', attrs: { level: 2 }, content: [text('>'), br, text('>')] }), '## > >', '## > x'), 'projection');
+});
+
+test('ADF: a shape that the provider should not send is only for copying, and never an error', () => {
+  const odd = [null, 0, 7, true, 'x', '', {}, [], [null], [[]], [0], ['x'], [{}], { type: 'text' }, { 0: 'x' }];
+  const nodes = [...odd, ...odd.map(shape => ({ type: 'text', text: shape })), ...odd.map(shape => ({ type: shape, text: 'two' })),
+    ...odd.filter(shape => !(Array.isArray(shape) && !shape.length)).map(shape => ({ type: 'text', text: 'two', marks: shape }))];
+  for (const content of [...odd, ...nodes.map(node => [node])])
+    // A text is not the title, and nothing else is a text.
+    assert.match(reason('adf-json', doc({ type: 'expand', attrs: { title: 'one' }, content }), 'one', 'one more') ?? '', /^(?:markup|escaped)$/, JSON.stringify(content));
 });
 
 test('the scanner finds a value as JSON.parse reads it, and no value of an object that repeats a key', () => {

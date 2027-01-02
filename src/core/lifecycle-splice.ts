@@ -112,7 +112,9 @@ export function jsonSpan(json: string, pointer: string): { start: number; end: n
   return { start: at, end: valueEnd(json, at) };
 }
 
-type AdfNode = { type?: unknown; text?: unknown; marks?: { type?: unknown }[]; content?: AdfNode[] };
+type AdfNode = { type?: unknown; text?: unknown; marks?: unknown; content?: AdfNode[] };
+const plainMarks = (marks: unknown) => marks === undefined ||
+  Array.isArray(marks) && marks.every(mark => adfPlainMarks.has(String((mark as AdfNode | null)?.type)));
 function placeInAdf(original: string, line: string, at: TextPosition): Place | Refused {
   let node = JSON.parse(original) as AdfNode;
   for (const index of at.pointer!.split('/content/').slice(1)) node = node.content![Number(index)];
@@ -121,7 +123,8 @@ function placeInAdf(original: string, line: string, at: TextPosition): Place | R
   // The pieces of the line: a hard break starts the next one. A piece of spaces is outside the line.
   const pieces: { child: AdfNode; index: number }[] = [];
   let lineInBlock = 1;
-  for (const [index, child] of (node.content ?? []).entries()) {
+  // The provider may send another shape here, and the projection reads the title of an expand without it.
+  for (const [index, child] of (Array.isArray(node.content) ? node.content : []).entries()) {
     if (child?.type === 'hardBreak') lineInBlock++;
     else if (lineInBlock === at.lineInBlock && child?.type !== 'placeholder' &&
       !(typeof child?.text === 'string' && child.type === 'text' && !child.text.trim())) pieces.push({ child, index });
@@ -129,7 +132,7 @@ function placeInAdf(original: string, line: string, at: TextPosition): Place | R
   const [only] = pieces;
   // A card, an image and the title of an expand are no text node.
   if (pieces.length !== 1 || only.child?.type !== 'text' || typeof only.child.text !== 'string' ||
-      only.child.marks?.some(mark => !adfPlainMarks.has(String(mark.type)))) return refuse('markup');
+      !plainMarks(only.child.marks)) return refuse('markup');
   const { text } = only.child;
   const lead = leadOf(line, collapsed(text));
   if (lead === undefined) return refuse('escaped');
