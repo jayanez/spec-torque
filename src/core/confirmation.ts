@@ -24,6 +24,8 @@ export interface Confirmation {
   /** The assessment ID the reviewer saw; informational, since staleness follows the artifact hashes. */
   revision: string;
   artifacts: ConfirmedArtifact[];
+  /** Only of provider text: the `featureId` it was made in, which names the provider, origin, project and feature. */
+  feature?: string;
 }
 /** The stored file `.spectorque/confirmations.json`: versioned, and validated whenever it is read. */
 export interface ConfirmationFile { schemaVersion: typeof CONFIRMATION_SCHEMA; confirmations: Confirmation[] }
@@ -84,8 +86,11 @@ export async function createConfirmation(artifacts: readonly { path: string; con
  */
 export function creditFor(assessment: Assessment, confirmations: readonly Confirmation[]): Credit {
   const hashes = new Map(assessment.artifacts.map(a => [a.path, a.hash]));
+  // Provider text is assessed under its `featureId`; the name of a local set is a folder, with no slash. A repository
+  // plan has the same path in every project, so only this keeps a confirmation in the one it was made in.
+  const feature = assessment.name.startsWith('external/') ? assessment.name : undefined;
   const stateOf = (c: Confirmation): 'current' | 'stale' | 'outside' =>
-    c.artifacts.some(a => hashes.has(a.path) && hashes.get(a.path) !== a.hash) ? 'stale' : c.artifacts.some(a => !hashes.has(a.path)) ? 'outside' : 'current';
+    c.feature !== feature ? 'outside' : c.artifacts.some(a => hashes.has(a.path) && hashes.get(a.path) !== a.hash) ? 'stale' : c.artifacts.some(a => !hashes.has(a.path)) ? 'outside' : 'current';
   const views = confirmations.map(c => ({ c, current: stateOf(c) }));
   // An assessment of another rubric scored its dimensions differently: its automatic scores stand and nothing is credited.
   const countable = assessment.rubricVersion === RUBRIC_VERSION;

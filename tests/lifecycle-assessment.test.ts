@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analyze, ENGINE_VERSION } from '../src/core/analyze.js';
 import { PRACTICES } from '../src/core/catalog.js';
-import { creditFor } from '../src/core/confirmation.js';
+import { createConfirmation, creditFor, type Confirmation } from '../src/core/confirmation.js';
 import {
   assessLifecycle, confirmLifecyclePractice, evidenceOrigin, type FeatureChoice, type LifecycleAssessment,
 } from '../src/core/lifecycle-assessment.js';
@@ -494,6 +494,31 @@ test('11. sources and features have separate namespaces', async () => {
   const cites = item('t', 'task', field('body', 'markdown', '- [ ] T001 Store (FR-001)'));
   const [apart] = await assessLifecycle(capture([one, item('43', 'requirement', field('body', 'markdown', 'Why.'), { id: 'criteria', coverage: 'absent' }), cites]), profile, [{ id: '43', items: ['t'] }]);
   assert.deepEqual(apart.assessment.findings.map(f => f.code), ['I2.3.defined-outside-scope']);
+});
+
+test('11a. a confirmation is bound to its source and its feature, even when it cites only a repository plan', async () => {
+  const plan = { from: 'repository' as const, path: 'docs/plan.md', content: planText };
+  const of = (id: string, body: string) => item(id, 'requirement', field('body', 'markdown', body), { id: 'criteria', coverage: 'absent' });
+  const items = [of('booking', description), of('search', 'FR-009: The system MUST list every booking.')];
+  const otherSource = { ...source, projectId: 'PVT_y' };
+  const first = await assess(capture(items), { id: 'booking', plan });
+  const confirmation = await confirmLifecyclePractice(first, { practiceId: 'C2.4', evidence: [{ path: plan.path, line: 5 }],
+    reviewer: 'Ana', revision: first.assessment.id, confirmedAt: '2026-12-31T10:00:00Z' });
+  const record = (result: LifecycleAssessment, confirmed: Confirmation = confirmation) => creditFor(result.assessment, [confirmed]);
+  assert.ok(['credited', 'pending'].includes(record(first).records[0].state));
+  const second = await assess({ ...capture([of('booking', 'FR-001: The system MUST delete a booking.')]), source: otherSource },
+    { id: 'booking', plan }, { ...profile, source: otherSource });
+  const another = await assess(capture(items), { id: 'search', plan });
+  for (const result of [second, another]) {
+    assert.equal(record(result).records[0].state, 'outside', result.featureId);
+    assert.equal(record(result).confirmed, 0, result.featureId);
+  }
+  const changed = await assess(capture(items), { id: 'booking', plan: { ...plan, content: planText + '\n\nMore.' } });
+  assert.equal(record(changed).records[0].state, 'stale');
+  // A record without the binding, as the local builder makes it, earns nothing for provider text.
+  const unbound = await createConfirmation([plan], { practiceId: 'C2.4', evidence: [{ path: plan.path, line: 5 }],
+    reviewer: 'Ana', revision: first.assessment.id, confirmedAt: '2026-12-31T10:00:00Z' });
+  assert.equal(record(first, unbound).records[0].state, 'outside');
 });
 
 test('12. a confirmation follows the cited text, not the provider revision', async () => {

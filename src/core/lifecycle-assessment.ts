@@ -516,11 +516,11 @@ export function evidenceOrigin(result: LifecycleAssessment, at: { path: string; 
 
 /** A confirmation of a practice of provider text, with the provider revisions of the lines it cites. */
 export type LifecycleConfirmation = Confirmation &
-  { sources: { path: string; line: number; itemId: string; fieldId: string; revision: SourceEvidenceV1['revision'] }[] };
+  { feature: string; sources: { path: string; line: number; itemId: string; fieldId: string; revision: SourceEvidenceV1['revision'] }[] };
 
 /**
- * A person's confirmation of a practice, bound to the projected documents it cites: the same text keeps it current
- * whatever the provider revision. A line that only shapes a document cannot be cited. Nothing is stored.
+ * A person's confirmation of a practice, bound to its source and feature and to the projected documents it cites: the
+ * same text keeps it current whatever the provider revision. A line that only shapes a document cannot be cited. Nothing is stored.
  */
 export async function confirmLifecyclePractice(result: LifecycleAssessment, input: ConfirmationInput): Promise<LifecycleConfirmation> {
   const confirmation = await createConfirmation([...result.documents, ...result.repositoryPlan ? [result.repositoryPlan] : []], input);
@@ -530,5 +530,5 @@ export async function confirmLifecyclePractice(result: LifecycleAssessment, inpu
     if (!origin) throw new ConfirmationError('missingLine', `${path}:${line} only shapes the document: it is no line of the provider's text.`);
     return [{ path, line, itemId: origin.itemId, fieldId: origin.fieldId, revision: origin.revision }];
   });
-  return { ...confirmation, sources };
+  return { ...confirmation, feature: result.featureId, sources };
 }
