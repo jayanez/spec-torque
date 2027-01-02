@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SourceEvidenceV1 } from '../src/core/lifecycle.js';
-import { jsonSpan, spliceLine } from '../src/core/lifecycle-splice.js';
+import { jsonSpan, SPLICE_REASONS, spliceLine } from '../src/core/lifecycle-splice.js';
 import { lifecycleMarkdown } from '../src/core/lifecycle-text.js';
 import { text } from './lifecycle-written.js';
 
@@ -158,6 +158,30 @@ test('the scanner finds a value as JSON.parse reads it, and no value of an objec
   assert.equal(jsonSpan('{"a":1,"\\u0061":2}', '/a'), undefined);
   assert.equal(jsonSpan('{"a":1,"b":{"c":1,"c":2}}', '/a')?.start, 5);
   assert.deepEqual(jsonSpan('[10, 20]', '/1'), { start: 5, end: 7 });
+});
+
+test('the reasons that a draft can keep', () => {
+  assert.deepEqual([...SPLICE_REASONS], ['table-row', 'code', 'markup', 'markup-added', 'structure', 'escaped', 'repeated-key', 'too-large', 'projection']);
+});
+
+test('raw white space at the ends of an HTML text stays, also the literal hard space and form feed', () => {
+  assert.equal(value('html', '<p>\u00a0\fone\f\u00a0</p>', 'one', 'two'), '<p>\u00a0\ftwo\f\u00a0</p>');
+});
+
+test('a line that does not end in the text of its passage is only for copying', () => {
+  const heading = doc({ type: 'heading', attrs: { level: 2 }, content: [text('> z'), br, text('w')] });
+  assert.equal(reason('adf-json', heading, '## > z w', '## > q'), 'escaped');
+});
+
+test('a new text may drop marks that the old one showed, and the size limit is exact', () => {
+  assert.equal(value('html', '<p>2 * 3</p>', '2 * 3', '2 x 3'), '<p>2 x 3</p>');
+  assert.equal(reason('markdown', 'one', 'one', 'x'.repeat(100_001)), 'too-large');
+});
+
+test('the scanner ends a value where it ends, also one that is alone or not an object', () => {
+  assert.deepEqual(jsonSpan('[ [1] ,2]', '/0'), { start: 2, end: 5 });
+  assert.deepEqual(jsonSpan('10', ''), { start: 0, end: 2 });
+  assert.equal(jsonSpan('5', '/0'), undefined);
 });
 
 /** A fixed sequence, so that a failure can be repeated. */

@@ -261,7 +261,8 @@ test('the contract is strict', async () => {
     { format: 'rtf' }, { source: { ...draft.source, origin: 'http://x.test' } }, { passage: { ...draft.passage, pointer: '/attrs/title' } },
     { originalHash: 'x' + 'a'.repeat(64) }, { originalHash: 'a'.repeat(64) + 'x' }, { passage: { ...draft.passage, pointer: 'x/content/1' } }, { passage: { ...draft.passage, pointer: '/content/1/text' } },
     { passage: { ...draft.passage, firstLine: 1.5 } }, { passage: { ...draft.passage, lastLine: 0 } }, { passage: { ...draft.passage, lineInBlock: 0 } },
-    { passage: { ...draft.passage, firstLine: 0 } }, { passage: { ...draft.passage, startOffset: -1 } }, { passage: { ...draft.passage, x: 1 } }];
+    { passage: { ...draft.passage, firstLine: 0 } }, { passage: { ...draft.passage, startOffset: -1 } }, { passage: { ...draft.passage, x: 1 } },
+    { passage: { ...draft.passage, endOffset: -1 } }, { fieldId: '' }, { revision: { kind: 'other', value: '7' } }, { use: { mode: 'copy-only', reason: 'markup', x: 1 } }];
   for (const change of wrong) assert.throws(() => parseLifecycleDraft(JSON.stringify({ ...draft, ...change })), refused('draft-invalid'), JSON.stringify(change).slice(0, 80));
   for (const reason of ['read-only', 'unproven-format', 'excerpt', ...SPLICE_REASONS] as const) {
     const kept: LifecycleDraftV1 = { ...draft, after: 'x', use: { mode: 'copy-only', reason } };
@@ -270,6 +271,19 @@ test('the contract is strict', async () => {
   assert.throws(() => parseLifecycleDraft('{'), refused('draft-invalid'));
   const { use: _use, ...without } = draft as LifecycleDraftV1;
   assert.throws(() => parseLifecycleDraft(JSON.stringify(without)), refused('draft-invalid'));
+});
+
+test('each refusal says what happened', () => {
+  for (const [code, said] of [['draft-invalid', /^This is not a Lifecycle draft/], ['source-mismatch', /^The draft belongs to another provider, origin or project/], ['no-passage', /^This line only shapes the document/],
+    ['out-of-date', /^The field changed after this draft/], ['same-passage', /^Two drafts change the same passage/], ['not-placeable', /^The draft is only for copying/]] as const) {
+    assert.match(new LifecycleDraftError(code).message, said);
+  }
+});
+
+test('the guard also reads the line as the field would hold it, where collapsed spaces make a question out of a quantity', async () => {
+  const snapshot = capture('azure-devops', item('1', 'requirement', value('body', 'html', '<p>Answer in 5 seconds.</p>')));
+  await assert.rejects(draftOf(snapshot, 'Answer in 5 seconds.', 'Answer in [NEEDS  CLARIFICATION: 5 seconds?].'),
+    (error: unknown) => error instanceof PreservationError && error.code === 'quantityRemoved');
 });
 
 test('nothing that a draft reads is changed', async () => {
