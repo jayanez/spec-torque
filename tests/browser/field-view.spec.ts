@@ -668,3 +668,28 @@ test('the list says under the key what was not read, and an unread item is named
   await expect(detail).toContainText('Depends on LAB-2');
   await expect(page.locator('.capture-workspace')).not.toContainText('10002', { useInnerText: true });
 });
+
+const imported = async (page: Page, url: string, items: Item[], unread: SourceSnapshotV1['unread'] = []) => {
+  await page.goto(url + '?lang=en');
+  const snapshot: SourceSnapshotV1 = { schemaVersion: '1.1', milestones: { coverage: 'unknown', entries: [] }, origin: 'synthetic', mode: 'external-only', language: 'en',
+    scope: 'Lab\\Booking', source: { provider: 'azure-devops', origin: 'https://dev.azure.com', projectId: guid }, capturedAt: '2026-12-31T10:00:00Z',
+    revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage: 'partial', items, unread };
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await page.locator('[data-source-option="snapshot"]').click();
+  await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles({ name: 'capture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot)) });
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  await showList(page);
+};
+const child = (id: string, title: string, parent: Item['parent']): Item => ({ ...item(id, id, [seen('title', title), seen('body', 'Text')]), parent,
+  ...(parent?.coverage === 'unknown' && { coverage: 'partial' }) });
+
+test('a parent not read and another outside the capture are still said', async ({ page, workspace: { url } }) => {
+  await imported(page, url, [child('1', 'Hold a booking', { coverage: 'unknown' }), child('2', 'Charge a booking', { coverage: 'observed', id: '99' })]);
+  await expect(page.locator('.capture-workspace').getByText('Parent not read in any item')).toHaveCount(1);
+});
+
+test('what was not read without a type says that none was sent', async ({ page, workspace: { url } }) => {
+  await imported(page, url, [child('1', 'Hold a booking', { coverage: 'absent' })],
+    [{ reason: 'type-not-mapped', count: 2, itemIds: ['7', '8'], parents: [{ coverage: 'observed', id: '1', itemIds: ['7', '8'] }] }]);
+  await expect(page.locator('.capture-list [role=option] .below')).toHaveText('Not read: type not sent by the provider · 2');
+});

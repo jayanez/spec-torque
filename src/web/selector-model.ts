@@ -18,10 +18,22 @@ export function withKind(mappings: readonly TypeMapping[], type: ItemType, kind:
   return kind ? [...others, { type, kind }] : others;
 }
 
+/** What a person chose, after a read made with other mappings: what that read changed of `base`, the mappings of the
+ *  capture before it, is taken from `next`, and the rest stays as it was chosen, also what no read has used yet. */
+export function mergeMappings(base: readonly TypeMapping[], next: readonly TypeMapping[], mine: readonly TypeMapping[]): TypeMapping[] {
+  const types = new Map([...mine, ...next, ...base].map(({ type }) => [typeKey(type), type]));
+  return [...types].flatMap(([key, type]) => {
+    const kindIn = (list: readonly TypeMapping[]) => list.find(entry => typeKey(entry.type) === key)?.kind;
+    const kind = kindIn(next) === kindIn(base) ? kindIn(mine) : kindIn(next);
+    return kind ? [{ type, kind }] : [];
+  });
+}
+
 /** In the order of their names, so that a row keeps its place. `unread`: the counts of the provider, which can reach
- *  beyond the items of the list. */
-export function typeRows({ options, unread }: { options: readonly Pick<ListedItem, 'id' | 'disabled' | 'type'>[]; unread?: readonly { type: string | ItemType; count?: number }[] },
-  mappings: readonly TypeMapping[]): TypeRow[] {
+ *  beyond the items of the list. `uncounted`: there is no true count. `kept`: the types that have a row anyway. */
+export function typeRows({ options, unread, uncounted }: { options: readonly Pick<ListedItem, 'id' | 'disabled' | 'type'>[];
+  unread?: readonly { type: string | ItemType; count?: number }[]; uncounted?: boolean }, mappings: readonly TypeMapping[],
+  kept: readonly ItemType[] = []): TypeRow[] {
   const rows = new Map<string, TypeRow>();
   for (const { disabled, type } of options) {
     if (!disabled) continue;
@@ -35,22 +47,24 @@ export function typeRows({ options, unread }: { options: readonly Pick<ListedIte
     rows.set(key, { type: rows.get(key)?.type ?? type, count });
   }
   // A mapping stays on screen, so that it can be taken back, also when the list holds nothing of that type.
-  for (const { type } of mappings) {
+  for (const type of [...mappings.map(entry => entry.type), ...kept]) {
     const key = typeKey(type)!;
     if (rows.has(key)) continue;
     const count = options.filter(option => typeKey(option.type) === key).length;
     rows.set(key, { type, ...(count && { count }) });
   }
-  return [...rows.values()].sort((a, b) => (a.type?.name ?? '').localeCompare(b.type?.name ?? '')).map(row => {
+  return [...rows.values()].sort((a, b) => (a.type?.name ?? '').localeCompare(b.type?.name ?? '')).map(({ count, ...known }) => {
+    const row: TypeRow = uncounted || count === undefined ? known : { ...known, count };
     const kind = mappedKind(row.type, mappings);
     return kind ? { ...row, kind } : row;
   });
 }
 
-/** The types of a capture: those that were not read and, where a kind can be chosen, those that have one. */
+/** The types of a capture: those that were not read and, where a kind can be chosen, those that have one or were read
+ *  with one (`applied`), which keeps its row when the mapping is taken back. */
 export function captureTypeRows(items: readonly Pick<ListedItem, 'id' | 'type'>[], unread: readonly { type: ItemType; count?: number }[],
-  mappings: readonly TypeMapping[], editable: boolean): TypeRow[] {
-  const rows = typeRows({ options: items, unread }, mappings);
+  mappings: readonly TypeMapping[], editable: boolean, applied: readonly TypeMapping[] = []): TypeRow[] {
+  const rows = typeRows({ options: items, unread }, mappings, editable ? applied.map(entry => entry.type) : []);
   return editable ? rows : rows.filter(row => !row.kind);
 }
 

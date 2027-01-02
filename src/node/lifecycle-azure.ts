@@ -319,12 +319,14 @@ async function azureProcessLevels(get: ProviderRequest, projectUrl: string) {
 export async function azureItems(get: ProviderRequest, tenant: string, project: string, area: string): Promise<Discovery> {
   const base = azureBase(tenant) + '/' + encodeURIComponent(project) + '/_apis/wit/';
   // The area is a WIQL string literal: a quote is doubled, and the query only reads what the credential can see.
-  const query = async (top: number) => z.object({ workItems: z.array(z.object({ id: z.number().int().positive() })).max(20_000) })
+  const quoted = (value: string) => "'" + value.replaceAll("'", "''") + "'";
+  const query = async (top: number, filter = '') => z.object({ workItems: z.array(z.object({ id: z.number().int().positive() })).max(20_000) })
     .parse(await get(base + 'wiql?$top=' + top + '&api-version=7.1', { query:
-      "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] = '" +
-      area.replaceAll("'", "''") + "' ORDER BY [System.Id]" })).workItems.map(item => item.id);
-  // The query is not filtered by type, so that a person sees every item and every type. Up to two batches, the types of
-  // the whole area are read and counted. In a larger area the types beyond the list stay unknown.
+      'SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.AreaPath] = ' +
+      quoted(area) + filter + ' ORDER BY [System.Id]' })).workItems.map(item => item.id);
+  // The first query is not filtered by type, so that a person sees every type. Up to two batches, every item of the area
+  // is read, and the types that are not read are counted. In a larger area one batch shows them, without a count, and a
+  // second query asks for the items that can be chosen by their types. Either way the requests are bounded.
   const whole = 2 * listLimit;
   const ids = await query(whole + 1);
   const counted = ids.length <= whole;
@@ -338,24 +340,36 @@ export async function azureItems(get: ProviderRequest, tenant: string, project: 
   const text = (value: unknown) => typeof value === 'string' ? value : '';
   // The levels of the process say which types are read, as in the read. Without them every type is listed as not read,
   // so that a person can map it.
-  const levels = rows.length ? (await azureProcessLevels(get, azureBase(tenant) + '/' + encodeURIComponent(project))).levels : undefined;
+  const process = rows.length ? await azureProcessLevels(get, azureBase(tenant) + '/' + encodeURIComponent(project)) : undefined;
+  const levels = process?.levels;
+  if (!counted && levels?.size) {
+    const found = await query(listLimit + 1, ' AND [System.WorkItemType] IN (' + [...levels.keys()].map(quoted).join(', ') + ')');
+    const more = found.slice(0, listLimit).filter(id => !asked.includes(id));
+    if (more.length) rows.push(...await batch(more));
+    asked.push(...more);
+    rows.sort((a, b) => a.id - b.id);
+  }
   // Azure returns the type of every row. One without it is offered, and the read names it if it is not captured.
   const unread = new Map<string, number>();
-  const options = rows.map(row => {
+  let choosable = 0;
+  const options = rows.flatMap(row => {
     const type = text(row.fields['System.WorkItemType']);
     const parent = row.fields['System.Parent'];
     const read = !type || itemKind({ name: type }, { provider: 'azure-devops', level: levels?.get(type) });
     if (!read) unread.set(type, (unread.get(type) ?? 0) + 1);
-    return {
+    // The limit of a list is of what can be chosen: the other items stay, for a person to map their types.
+    else if (++choosable > listLimit) return [];
+    return [{
       id: String(row.id), name: text(row.fields['System.Title']) || String(row.id),
       detail: ['#' + row.id, type, text(row.fields['System.State'])].filter(Boolean).join(' · '),
       ...(type ? { type: { name: type } } : {}), ...(typeof parent === 'number' ? { parent: String(parent) } : {}),
       ...(read ? {} : { disabled: true }),
-    };
+    }];
   });
   // An item the provider leaves out of the batch is not listed, and the list says it is incomplete.
-  const listed = list(options, (!counted && ids.length > listLimit) || rows.length < asked.length);
-  return counted ? { ...listed, unread: [...unread].map(([type, count]) => ({ type, count })) } : listed;
+  const listed: Discovery = { options, limited: !counted || choosable > listLimit || rows.length < asked.length,
+    ...(process?.status === 'HTTP 401' || process?.status === 'HTTP 403' ? { refused: true } : {}) };
+  return counted ? { ...listed, unread: [...unread].map(([type, count]) => ({ type, count })) } : { ...listed, uncounted: true };
 }
 
 export const azureUnprovenCriteria = 'Azure did not prove the format of these acceptance criteria. ' +

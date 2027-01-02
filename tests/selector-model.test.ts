@@ -1,7 +1,7 @@
 // What the selector of the Workbench shows of types and hierarchy (#471). Every option is synthetic.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captureTypeRows, childrenToAdd, forest, readable, typeRows, withKind } from '../src/web/selector-model.js';
+import { allParentsUnread, captureTypeRows, childrenToAdd, forest, mergeMappings, readable, typeRows, withKind } from '../src/web/selector-model.js';
 
 const option = (id: string, type: string, extra: object = {}) => ({ id, name: id, type: { name: type }, ...extra });
 const options = [option('1', 'Epic'), option('2', 'User Story', { parent: '1' }), option('3', 'Risk', { parent: '1', disabled: true }),
@@ -73,4 +73,27 @@ test('in a capture, a type that was read with a kind is counted from its items, 
   // Without controls, only what was not read.
   assert.deepEqual(captureTypeRows(items, unread, issue, false), [{ type: { name: 'Risk' }, count: 2 }]);
   assert.deepEqual(captureTypeRows(items, [], issue, false), []);
+});
+
+test('a count that the provider cannot give is not shown', () => {
+  assert.deepEqual(typeRows({ options, uncounted: true }, []), [{ type: { name: 'Risk' } }]);
+});
+
+test('a type that was read with a mapping keeps its row after the mapping is taken back', () => {
+  const items = [{ id: '3', type: { name: 'Risk' } }];
+  assert.deepEqual(captureTypeRows(items, [], [], true, risk), [{ type: { name: 'Risk' }, count: 1 }]);
+});
+
+test('a mapping that was not read yet outlives a read, and one that was taken back does not', () => {
+  const spike = { type: { name: 'Spike' }, kind: 'task' as const };
+  assert.deepEqual(mergeMappings(risk, risk, [...risk, spike]), [...risk, spike]);
+  // Taken back in the capture view.
+  assert.deepEqual(mergeMappings(risk, [], [...risk, spike]), [spike]);
+  // Given another kind in the selector, and not read yet.
+  assert.deepEqual(mergeMappings(risk, risk, [{ type: { name: 'Risk' }, kind: 'task' }]), [{ type: { name: 'Risk' }, kind: 'task' }]);
+});
+
+test('one item alone keeps the mark of its parent', () => {
+  assert.equal(allParentsUnread([{ id: '1', parent: '9' }]), false);
+  assert.equal(allParentsUnread([{ id: '1', parent: '9' }, { id: '2', parent: null }]), true);
 });

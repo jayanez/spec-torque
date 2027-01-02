@@ -17,17 +17,21 @@ export function TypeMapper({ language, rows, mappings = [], disabled, title: Tit
   language: Language; rows: TypeRow[]; mappings?: TypeMapping[]; disabled?: boolean; title: 'h3' | 'h4'; onChange?: (mappings: TypeMapping[]) => void;
 }) {
   const id = useId();
-  const named = rows.filter((row): row is TypeRow & { type: ItemType } => row.type !== undefined);
-  if (!named.length) return null;
+  if (!rows.length) return null;
+  // Without a type there is nothing to map: the row only says that the provider sent none.
+  const unsent = t(language, 'lifecycle.notRead.typeNotSent');
+  const names = rows.map(row => row.type ? typeName(language, row.type) : unsent.charAt(0).toUpperCase() + unsent.slice(1));
+  // Two types of one name are told apart by a number, as two fields of one name are.
+  const apart = names.map((name, index) => names.filter(other => other === name).length > 1
+    ? name + ' ' + names.slice(0, index + 1).filter(other => other === name).length : name);
   return <>
     <div className="types-head"><Title className="types-title">{t(language, onChange ? 'lifecycle.connection.otherTypes' : 'lifecycle.connection.typesNotRead')}</Title>
-      {onChange && <span>{t(language, 'lifecycle.connection.readAs')}</span>}</div>
-    <ul className="type-list">{named.map((row, index) => {
-      const name = typeName(language, row.type);
-      return <li key={row.type.id ?? row.type.name}>
-        <span id={id + index}>{name + (row.count === undefined ? '' : ' · ' + row.count)}</span>
-        {onChange && <select aria-label={t(language, 'lifecycle.connection.readTypeAs', { type: name })} value={row.kind ?? ''} disabled={disabled}
-          onChange={event => onChange(withKind(mappings, row.type, event.target.value as ItemKind || undefined))}>
+      {onChange && rows.some(row => row.type) && <span>{t(language, 'lifecycle.connection.readAs')}</span>}</div>
+    <ul className="type-list">{rows.map(({ type, count, kind: chosen }, index) => {
+      return <li key={type?.id ?? type?.name ?? ''}>
+        <span id={id + index}>{apart[index] + (count === undefined ? '' : ' · ' + count)}</span>
+        {onChange && type && <select aria-label={t(language, 'lifecycle.connection.readTypeAs', { type: apart[index] })} value={chosen ?? ''} disabled={disabled}
+          onChange={event => onChange(withKind(mappings, type, event.target.value as ItemKind || undefined))}>
           <option value="">{t(language, 'lifecycle.connection.notReadOption')}</option>
           {kinds.map(kind => <option key={kind} value={kind}>{t(language, `lifecycle.connection.kind.${kind}`)}</option>)}
         </select>}

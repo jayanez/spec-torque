@@ -72,6 +72,8 @@ test('without the levels of the process the Azure list marks every type, for a p
   const { status, value } = await run('discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' });
   assert.equal(status, 200);
   assert.deepEqual(value.options.map((option: { disabled?: boolean }) => option.disabled), [true, true, true, true]);
+  // The cause travels with the list, so that the screen can say it.
+  assert.equal(value.refused, true);
 });
 
 test('a read with the mappings of the session takes the type that a person mapped, and asks for nothing new', async t => {
@@ -95,6 +97,28 @@ test('mappings that a profile would refuse are an invalid scope', async t => {
 
 const issue = (key: string, type: object | null, parent?: string) => ({ id: key.slice(4), key, fields: { summary: key, issuetype: type,
   status: { name: 'To Do' }, ...(parent ? { parent: { id: parent.slice(4), key: parent } } : {}) } });
+
+const jiraLogin = { provider: 'jira-cloud', tenant: 'sandbox', auth: 'classic', email: 'reader@example.invalid' };
+const jira: Record<string, Route> = {
+  [site + '/rest/api/3/myself']: { accountId: 'a1', displayName: 'Ada' },
+  [site + '/rest/api/3/project/search']: { isLast: true, values: [{ key: 'LAB', name: 'Lab' }] },
+  [site + '/rest/api/3/project/LAB']: { id: '10000', key: 'LAB' },
+  [site + '/rest/api/3/issue/LAB-1']: { id: '10001', key: 'LAB-1', fields: { project: { id: '10000', key: 'LAB' }, summary: 'One',
+    status: { name: 'To Do' }, issuetype: { name: 'Risk', id: '12', subtask: false, hierarchyLevel: 0 }, updated: '2026-12-01T00:00:00.000+0000',
+    description: null, issuelinks: [] } },
+};
+
+test('a Jira read takes the mappings of the session, and refuses those that a profile would', async t => {
+  const { run, connect } = session(t, jira);
+  const connectionId = await connect(jiraLogin);
+  const scope = { project: 'LAB', ids: ['LAB-1'] };
+  const before = await run('read', { connectionId, scope });
+  assert.equal(before.value.snapshot.items.length, 0, JSON.stringify(before.value));
+  const after = await run('read', { connectionId, scope: { ...scope, types: [{ type: { name: 'Risk' }, kind: 'decision' }] } });
+  assert.deepEqual(after.value.snapshot.items.map((item: { kind: string }) => item.kind), ['decision']);
+  const refused = await run('read', { connectionId, scope: { ...scope, types: [{ type: { name: 'Risk' }, kind: 'epic' }] } });
+  assert.deepEqual([refused.status, refused.value.reason, refused.value.field], [400, 'invalid-scope', 'types']);
+});
 
 test('the Jira list follows the hierarchy level and names the parent by its key', async t => {
   const { run, connect, asked } = session(t, {

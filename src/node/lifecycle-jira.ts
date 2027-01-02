@@ -236,7 +236,11 @@ export async function jiraItems(get: ProviderRequest, base: string, project: str
   const tokens = new Set<string>();
   let nextPageToken: string | undefined;
   let complete = false;
-  for (let request = 0; request < jiraListPages && found.size < listLimit; request++) {
+  // The rule of the read: a type that it gives no kind is not selectable until a person maps it.
+  const read = ({ issuetype: type }: z.infer<typeof jiraSearchPage>['issues'][number]['fields']) =>
+    Boolean(type && itemKind(type, { provider: 'jira-cloud', subtask: type.subtask, hierarchyLevel: type.hierarchyLevel }));
+  // The limit of a list is of what can be chosen, so the pages go on while the others take places in them.
+  for (let request = 0; request < jiraListPages && [...found.values()].filter(read).length < listLimit; request++) {
     let answer: unknown;
     try {
       answer = await get(base + '/rest/api/3/search/jql', {
@@ -257,15 +261,17 @@ export async function jiraItems(get: ProviderRequest, base: string, project: str
     if (!nextPageToken || tokens.has(nextPageToken) || found.size === before) break;
     tokens.add(nextPageToken);
   }
-  return list([...found].map(([key, fields]) => {
+  // Up to one limit of items to choose from, and one of the others.
+  const kept = [0, 0];
+  const listed = [...found].filter(([, fields]) => ++kept[read(fields) ? 0 : 1] <= listLimit);
+  return { options: listed.map(([key, fields]) => {
     const type = fields.issuetype;
     return { id: key, name: fields.summary || key,
       detail: [key, type?.name, fields.status?.name].filter(Boolean).join(' · '),
       ...(type ? { type: { name: type.name, ...(type.id === undefined ? {} : { id: type.id }) } } : {}),
       ...listedParent(fields.parent, type?.subtask),
-      // The rule of the read: a type that it gives no kind is not selectable until a person maps it.
-      ...(type && itemKind(type, { provider: 'jira-cloud', subtask: type.subtask, hierarchyLevel: type.hierarchyLevel }) ? {} : { disabled: true }) };
-  }), !complete);
+      ...(read(fields) ? {} : { disabled: true }) };
+  }), limited: !complete || listed.length < found.size, ...(!complete || kept[1] > listLimit ? { uncounted: true } : {}) };
 }
 
 /** Only the selected criteria field is written, as an Atlassian document. */

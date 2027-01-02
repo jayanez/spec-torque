@@ -219,11 +219,15 @@ export interface TreeRow { item: Item; depth: number; parentUnread: boolean; not
 const parentRef = ({ parent }: Item) => parent?.coverage === 'observed' ? parent.id
   : parent?.coverage === 'unknown' || parent?.coverage === 'forbidden' ? null : undefined;
 
+const asListed = (items: Item[]) => items.map(item => ({ id: item.id, parent: parentRef(item) }));
+/** No item has its parent in the capture: the rows do not say it one by one. */
+export const noParentRead = (items: Item[]) => allParentsUnread(asListed(items));
+
 /** The items as a tree by parent, one row each, with what was not read under an item where the capture says so. `shown`
  *  keeps its order among siblings; `all` is the whole capture, in which a parent may be. */
 export function treeOrder(shown: Item[], unread: SourceSnapshotV1['unread'], all: Item[] = shown): TreeRow[] {
-  const listed = all.map(item => ({ id: item.id, parent: parentRef(item) }));
-  const everywhere = allParentsUnread(listed);
+  const listed = asListed(all);
+  const everywhere = noParentRead(all);
   const below = new Map<string, NotRead[]>();
   for (const entry of unread ?? []) {
     if (entry.reason !== 'type-not-mapped') continue;

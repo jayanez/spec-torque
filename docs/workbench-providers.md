@@ -23,8 +23,9 @@ does not accept them. What was checked with real accounts is in
    Azure then lists its area paths. Jira lists its paragraph custom fields and
    preselects one named for acceptance criteria. The field is optional: with
    **None: use the description**, only the description of each issue is read.
-4. **Select items.** Azure lists the items of that area path, and Jira up to 200
-   issues of the project, with at most 10 result pages. Items in an area below
+4. **Select items.** Azure lists the items of that area path, and Jira the
+   issues of the project, with at most 10 result pages: up to 200 that can be
+   chosen, besides those of a type that is not read. Items in an area below
    the chosen one are not included: choose that area to read them. The list is a
    tree by parent; an item whose parent is not in the list is marked **Parent not
    read**. **Add their children** adds every level under what is
@@ -33,7 +34,10 @@ does not accept them. What was checked with real accounts is in
    [rules](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind) give no
    kind is listed above the items under **Other types**, with its count. Its control
    says **Not read**, and its items are left out, until you choose a kind in it. In an Azure area of more
-   than 400 items the counts cover only the listed items. The choice is kept for
+   than 400 items, and when a Jira list stops before its end, a type has no
+   count. An item whose type the provider did not send is counted there too, with
+   no control. When Azure refuses the backlog levels, which say what each type
+   is, the list says so. The choice is kept for
    this connection and project only; nothing is stored or written to the
    provider. Filter the list and select the items to read, or add identifiers by
    hand. **Reload list** asks the provider again and keeps your selection. A
@@ -73,7 +77,7 @@ does not accept them. What was checked with real accounts is in
 | Azure Boards | Organization, token | Project, area path, work items | Organization PAT with Work Items (Read) and Project and Team (Read), or a Microsoft Entra access token |
 | Jira Cloud | Site, account email, token type, token | Project, acceptance criteria field, issues | API token with scopes `read:jira-work` and `read:jira-user`, or an API token without scopes |
 
-Lists are bounded: at most 200 projects, areas or items and 50 personal Projects.
+Lists are bounded: at most 200 projects, areas or items that can be chosen, and 50 personal Projects.
 A list says when it is incomplete. Item identifiers can be added by hand, also when the list does not load.
 For Jira, select the token type: a token with scopes is sent only to
 `api.atlassian.com` for that site, and a token without scopes only to the site

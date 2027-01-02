@@ -244,7 +244,11 @@ function listing(items: [number, string][], omitted: number[] = []) {
     const sent = body as { query?: string; ids?: number[] } | undefined;
     if (url.includes('/processconfiguration')) { requests.push('levels'); return levels; }
     requests.push(url.includes('/wiql') ? 'wiql' : 'batch ' + sent!.ids!.length);
-    if (sent!.query) return { workItems: items.slice(0, Number(new URL(url).searchParams.get('$top'))).map(([id]) => ({ id })) };
+    if (sent!.query) {
+      const only = /\[System\.WorkItemType\] IN \((.*?)\) ORDER BY/.exec(sent!.query)?.[1];
+      return { workItems: items.filter(([, type]) => !only || only.includes("'" + type + "'"))
+        .slice(0, Number(new URL(url).searchParams.get('$top'))).map(([id]) => ({ id })) };
+    }
     return { value: sent!.ids!.filter(id => !omitted.includes(id))
       .map(id => ({ id, fields: { 'System.Title': 'Item ' + id, 'System.WorkItemType': items.find(item => item[0] === id)![1] } })) };
   };
@@ -265,20 +269,29 @@ test('the item list holds every type and names those without a kind, with their 
   assert.deepEqual(await listing([]).list, { options: [], limited: false, unread: [] });
 });
 
-test('a list of up to 400 items takes one more batch, to count the types, and keeps its limit of 200', async () => {
+test('a list of up to 400 items takes one more batch, to count the types, and keeps its limit of 200 to choose from', async () => {
   const two = listing(many(400, id => id % 8 ? 'Task' : 'Bug'));
   const found = await two.list;
   assert.deepEqual(two.requests, ['wiql', 'batch 200', 'batch 200', 'levels']);
-  assert.deepEqual([found.options.length, found.limited, found.unread], [200, true, [{ type: 'Bug', count: 50 }]]);
-  assert.equal(found.options.at(-1)!.id, '200');
+  assert.deepEqual([offered(found).length, found.options.length, found.limited, found.unread], [200, 250, true, [{ type: 'Bug', count: 50 }]]);
+  assert.equal(offered(found).at(-1), '228');
 });
 
-test('in a larger area the types beyond the list stay unknown', async () => {
-  const large = listing(many(401, id => id % 2 ? 'Task' : 'Bug'));
+test('items of a type that is not read do not take the places of those that can be chosen', async () => {
+  const found = await listing(many(350, id => id <= 150 ? 'Risk' : 'Task')).list;
+  assert.deepEqual([offered(found).length, found.limited, found.unread], [200, false, [{ type: 'Risk', count: 150 }]]);
+});
+
+test('in a larger area the items to choose are found by their type, and the types are not counted', async () => {
+  const large = listing(many(1000, id => id <= 200 ? 'Risk' : 'Task'));
   const found = await large.list;
-  assert.deepEqual(large.requests, ['wiql', 'batch 200', 'levels']);
-  assert.deepEqual([found.options.length, found.limited, 'unread' in found], [200, true, false]);
-  assert.equal(presentable(found).unread, undefined);
+  assert.deepEqual(large.requests, ['wiql', 'batch 200', 'levels', 'wiql', 'batch 200']);
+  assert.deepEqual([offered(found).length, found.options.length, found.limited, found.uncounted, 'unread' in found],
+    [200, 400, true, true, false]);
+  assert.equal(presentable(found).uncounted, true);
+  // Without one type that is read, there is nothing to ask for again.
+  const none = listing(many(401, () => 'Risk'));
+  assert.deepEqual([offered(await none.list), none.requests], [[], ['wiql', 'batch 200', 'levels', 'wiql']]);
 });
 
 test('an omitted row is not offered nor counted as a type, and the list is incomplete', async () => {

@@ -26,7 +26,8 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    opcional: con **Ninguno: usar la descripción**, solo se lee la descripción de
    cada incidencia.
 4. **Seleccionar elementos.** Azure lista los elementos de esa ruta de área, y
-   Jira hasta 200 incidencias del proyecto, con 10 peticiones como máximo. Los
+   Jira las incidencias del proyecto, con 10 peticiones como máximo: hasta 200 que
+   se pueden elegir, además de las de un tipo sin leer. Los
    elementos de un área inferior a la elegida no se incluyen: elige esa área para
    leerlos. La lista es un árbol por padre; un elemento cuyo padre no está en la
    lista lleva **Padre no leído**. **Añadir sus hijos** añade todos los niveles
@@ -35,8 +36,10 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    [reglas](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind) (en
    inglés) no dan clase aparece sobre los elementos bajo **Otros tipos**, con
    su recuento. Su control dice **Sin leer**, y sus elementos quedan fuera, hasta
-   que elijas en él una clase. En un área de Azure de más de 400 elementos los recuentos solo cubren
-   los elementos listados. La elección se guarda solo para esta conexión y este
+   que elijas en él una clase. En un área de Azure de más de 400 elementos, y cuando una lista de Jira
+   se detiene antes del final, un tipo no lleva recuento. Un elemento cuyo tipo no
+   envió el proveedor también se cuenta ahí, sin control. Cuando Azure rechaza los
+   niveles del backlog, que dicen qué es cada tipo, la lista lo dice. La elección se guarda solo para esta conexión y este
    proyecto; no se almacena ni se escribe nada en el proveedor. Filtra la lista y
    marca los elementos que quieras leer, o añade identificadores a mano.
    **Recargar lista** la pide de nuevo al proveedor y conserva tu selección. Un
@@ -77,7 +80,7 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
 | Azure Boards | Organización, token | Proyecto, ruta de área, elementos | PAT de la organización con Work Items (Read) y Project and Team (Read), o token de acceso de Microsoft Entra |
 | Jira Cloud | Sitio, correo de la cuenta, tipo de token, token | Proyecto, campo de criterios de aceptación, incidencias | Token de API con los ámbitos `read:jira-work` y `read:jira-user`, o token de API sin ámbitos |
 
-Las listas están acotadas: como máximo 200 proyectos, áreas o elementos y 50
+Las listas están acotadas: como máximo 200 proyectos, áreas o elementos que se pueden elegir, y 50
 Projects personales. Una lista indica cuándo está incompleta. Los identificadores de
 elementos se pueden añadir a mano, también si la lista no carga. En Jira, selecciona el tipo de token: un token
 con ámbitos se envía solo a `api.atlassian.com` para ese sitio, y un token sin

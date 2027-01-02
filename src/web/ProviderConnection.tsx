@@ -12,7 +12,7 @@ import { ActionIcon } from './SourceCard.js';
 import { LimitHint } from './LimitHint.js';
 import { explain, limitText, PROJECTS_HINT } from './limit-hints.js';
 import { TypeMapper } from './TypeMapper.js';
-import { allParentsUnread, childrenToAdd, forest, readable, typeRows, type ItemType, type Node } from './selector-model.js';
+import { allParentsUnread, childrenToAdd, forest, mergeMappings, readable, typeRows, type ItemType, type Node } from './selector-model.js';
 import type { TypeMapping } from '../core/lifecycle-kinds.js';
 
 export const providerNames = {
@@ -25,7 +25,7 @@ export type WorkbenchSource = Provider | 'repository' | 'public-github' | 'folde
 export const isProvider = (source: WorkbenchSource): source is Provider => Object.hasOwn(providerNames, source);
 
 interface Option { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean; type?: ItemType; parent?: string | null }
-interface Listing { options: Option[]; limited: boolean; unread?: { type: string; count: number }[] }
+interface Listing { options: Option[]; limited: boolean; unread?: { type: string; count: number }[]; uncounted?: boolean; refused?: boolean }
 interface Connection { connectionId: string; expiresAt: string; account: string; accountId: string; projects: Listing }
 type Phase = 'connecting' | 'loading' | 'reading';
 
@@ -242,6 +242,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
   // disabled meanwhile, focus returns to the step they are on and never falls to the page.
   const wasBusy = useRef(false);
   const reloadButton = useRef<HTMLButtonElement>(null);
+  const itemCount = useRef<HTMLSpanElement>(null);
   const reloaded = useRef(false);
   useEffect(() => {
     if (phase) { wasBusy.current = true; return; }
@@ -361,8 +362,12 @@ export function ProviderConnection({ provider, language, active, captured, onRea
   function read(scope: object = chosen) {
     if (phase || !current.current) return;
     const { connectionId, account, projects } = current.current;
-    // A read asked for from the capture can map other types: the next read of this project keeps them.
-    if ('project' in scope && scope.project === project) setMappings((scope as { types?: TypeMapping[] }).types ?? []);
+    // A read asked for from the capture can map other types: the next read of this project keeps them, and also what
+    // was chosen here and no read has used yet.
+    if ('project' in scope && scope.project === project) {
+      const types = (value: object | undefined) => (value as { types?: TypeMapping[] } | undefined)?.types ?? [];
+      setMappings(mine => mergeMappings(types(captured), types(scope), mine));
+    }
     void run('reading', async stale => {
       const result = await api<{ connectionId: string; snapshot: SourceSnapshotV1 } & CaptureLimits>('lifecycle/read', { connectionId, scope });
       if (stale() || result.connectionId !== connectionId) return;
@@ -396,10 +401,10 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     else setSelected(list => list.filter(entry => entry !== itemId));
   }
 
-  /** An item whose type is no longer read leaves the selection. */
+  /** An item whose type is no longer read leaves the selection. One that was added by hand stays. */
   function map(next: TypeMapping[]) {
     setMappings(next);
-    const hidden = new Set(items?.options.filter(option => !readable(option, next)).map(option => option.id));
+    const hidden = new Set(items?.options.filter(option => readable(option, mappings) && !readable(option, next)).map(option => option.id));
     setSelected(list => list.filter(entry => !hidden.has(entry)));
   }
 
@@ -422,7 +427,9 @@ export function ProviderConnection({ provider, language, active, captured, onRea
   const shown = needle ? listed.filter(option => (option.name + ' ' + (option.detail ?? '') + ' ' + option.id).toLowerCase().includes(needle)) : listed;
   const extra = selected.filter(itemId => !listed.some(option => option.id === itemId));
   const orphans = allParentsUnread(listed);
+  // How many of the children one read can still take.
   const children = childrenToAdd(items?.options ?? [], selected, mappings);
+  const adding = Math.min(children.length, LIFECYCLE_ITEM_LIMIT - selected.length);
   const branch = (nodes: Node<Option>[]) => nodes.map(({ option, parentUnread, children: below }) => <li key={option.id}>
     <label><input type="checkbox" checked={selected.includes(option.id)} onChange={event => toggle(option.id, event.target.checked)}/>
       <span><strong>{option.name}</strong>
@@ -544,6 +551,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
         state={!connection || !scopeDone ? 'todo' : itemsDone ? 'done' : 'current'}>
         {connection && scopeDone && items && <fieldset disabled={busy} className="item-picker">
           {areas?.options.some(option => option.id.startsWith(area + '\\')) && <p className="fine">{t(language, 'lifecycle.connection.areaOnly')}</p>}
+          {items.refused && <p className="fine" role="status">{t(language, 'lifecycle.connection.refused')}</p>}
           <TypeMapper language={language} rows={typesNotRead} mappings={mappings} title="h4" onChange={map}/>
           {listed.length === 0 && extra.length === 0 ? <div className="item-picker-bar">
             {typesNotRead.length === 0 && <p role="status">{t(language, 'lifecycle.connection.noItems')}</p>}{reloadList}</div> : <>
@@ -553,11 +561,12 @@ export function ProviderConnection({ provider, language, active, captured, onRea
               <button type="button" onClick={() => add(shown.map(option => option.id))}>
                 {t(language, 'lifecycle.connection.selectAll')}</button>
               <button type="button" disabled={!selected.length} onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button>
-              {children.length > 0 && <span className="add-children">
-                <button type="button" onClick={() => add(children)}>{t(language, 'lifecycle.connection.addChildren', { count: Math.min(children.length, LIFECYCLE_ITEM_LIMIT - selected.length) })}</button>
+              {adding > 0 && <span className="add-children">
+                {/* The button goes once it has added: focus moves to the count, which says the result. */}
+                <button type="button" onClick={() => { add(children); itemCount.current?.focus(); }}>{t(language, 'lifecycle.connection.addChildren', { count: adding })}</button>
                 <Hint language={language} title={t(language, 'lifecycle.connection.addChildrenTitle')}>{t(language, 'lifecycle.connection.childrenLevels')}</Hint></span>}
               {reloadList}
-              <span className="item-count" role="status">{t(language, 'lifecycle.connection.selected', { count: selected.length })}</span>
+              <span className="item-count" role="status" ref={itemCount} tabIndex={-1}>{t(language, 'lifecycle.connection.selected', { count: selected.length })}</span>
             </div>
             {orphans && <p className="fine">{t(language, 'lifecycle.reading.allItems.parent.unknown')}</p>}
             <ul className="item-list">

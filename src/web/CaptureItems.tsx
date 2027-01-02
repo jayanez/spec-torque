@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type 
 import { t, type MessageKey } from '../core/i18n.js';
 import type { Language } from '../core/types.js';
 import {
-  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemKey, itemReading, observed, projectField, searchItems, type CaptureSummary, type Field, type Filter, type Item, type Match, type TreeRow,
+  FILTERS, SEARCH_FROM, indexItems, isCriteria, itemKey, itemReading, noParentRead, observed, projectField, searchItems, type CaptureSummary, type Field, type Filter, type Item, type Match, type TreeRow,
 } from './capture-model.js';
 import { typeName } from './TypeMapper.js';
 import { REPRO_STEPS } from '../core/lifecycle-provider.js';
@@ -129,8 +129,8 @@ export function CaptureItems({ language, tree, items, names, matches, keys, view
     }
   }
   const chips = FILTERS.filter(name => name === filter || (summary.filters[name] > 0 && summary.filters[name] < items.length));
-  // With no parent read anywhere, no row says it.
-  const orphans = items.length > 1 && [...tree.values()].every(row => row.item.parent?.coverage === 'observed' && !tree.has(row.item.parent.id));
+  // With no parent read anywhere, no row says it: the list does, unless the summary says it of every item.
+  const orphans = noParentRead(items) && !summary.relations.some(gap => gap.relation === 'parent');
   return <>
     {(items.length >= SEARCH_FROM || query) && <input ref={search} type="search" className="capture-search" value={query} autoComplete="off" spellCheck={false}
       aria-label={t(language, 'lifecycle.reading.search')} placeholder={t(language, 'lifecycle.reading.search')}
@@ -169,7 +169,7 @@ export function CaptureItems({ language, tree, items, names, matches, keys, view
           {(details || mark) && <small>{details && <span>{details}</span>}{mark && <em>{t(language, mark)}</em>}</small>}
           {row.parentUnread && <small><em>{t(language, 'lifecycle.connection.parentNotRead')}</em></small>}
           {row.notRead.map(entry => <small key={entry.type?.name ?? ''} className="below">{t(language, 'lifecycle.connection.typeNotRead',
-            { type: entry.type ? typeName(language, entry.type) : '' })} · {entry.count}</small>)}
+            { type: entry.type ? typeName(language, entry.type) : t(language, 'lifecycle.notRead.typeNotSent') })} · {entry.count}</small>)}
           {found && <small className="found">{found}</small>}
         </li>;
       })}

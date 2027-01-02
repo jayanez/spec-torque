@@ -215,7 +215,7 @@ function TypesNotRead({ language, items, unread, applied, busy, title, onRead }:
   language: Language; title: 'h3' | 'h4'; items: Item[]; unread: SourceSnapshotV1['unread']; applied: TypeMapping[]; busy?: boolean; onRead?: (types: TypeMapping[]) => void;
 }) {
   const [mappings, setMappings] = useState(applied);
-  const rows = captureTypeRows(items, typesLeftOut(unread), mappings, Boolean(onRead));
+  const rows = captureTypeRows(items, typesLeftOut(unread), mappings, Boolean(onRead), applied);
   const changed = JSON.stringify(mappings) !== JSON.stringify(applied);
   if (!rows.length) return null;
   return <div className="types-not-read">

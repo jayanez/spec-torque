@@ -2608,6 +2608,9 @@ test('the selector shows the types that are not read, the items under their pare
   await expect(box('Hold a booking')).toBeChecked();
   await expect(box('Charge a booking')).toBeChecked();
   await expect(add).toHaveCount(0);
+  // The button is gone: focus is on the count, which says the result.
+  await expect(picker.locator('.item-count')).toBeFocused();
+  await expect(picker.locator('.item-count')).toHaveText('3 selected');
 
   // A type gets a kind with the keyboard, and its items appear and can be chosen.
   const readAs = picker.getByRole('combobox', { name: 'Read as: Risk' });
@@ -2680,6 +2683,14 @@ test('a type that GitHub did not send is said in words and mapped from the captu
   await expect(summary).not.toContainText('Types not read');
   await expect(summary.getByRole('button', { name: 'Read again' })).toHaveCount(0);
   await expect(page.locator('.capture-workspace')).not.toContainText('REDACTED', { useInnerText: true });
+  // Taken back, the row stays with its control and the focus, so that it can be read again without the mapping.
+  await control.focus();
+  await control.selectOption('');
+  await expect(summary.locator('.type-list li')).toContainText(['Type not sent by GitHub · 2']);
+  await expect(control).toBeFocused();
+  await expect(summary.getByRole('button', { name: 'Read again' })).toBeVisible();
+  await control.selectOption('task');
+  await expect(summary.getByRole('button', { name: 'Read again' })).toHaveCount(0);
   // The next refresh keeps the choice.
   await showList(page);
   await expect(captureCard(page).getByRole('button', { name: 'Refresh' })).toBeVisible();
@@ -2707,6 +2718,8 @@ test('adding all the levels stops at what one read holds and says how many are l
   await picker.getByRole('checkbox', { name: 'Booking' }).check();
   await picker.getByRole('button', { name: 'Add their children (499)', exact: true }).click();
   await expect(picker.locator('.item-count')).toHaveText('500 selected');
+  // With no room, there is nothing to add: not a button that adds none.
+  await expect(picker.getByRole('button', { name: /^Add their children/ })).toHaveCount(0);
   await expect(page.locator('.selection-cut')).toHaveText('101 items were not added: one read holds up to 500.');
 });
 
@@ -2716,4 +2729,64 @@ test('the introduction of Azure and Jira does not name only stories and tasks', 
     await source(page, provider).click();
     await expect(page.getByText('Read items from one project, with their descriptions and acceptance criteria.', { exact: true })).toBeVisible();
   }
+});
+
+const picking = async (page: Page, url: string, provider: 'azure-devops' | 'jira-cloud', listing: object) => {
+  const api = await lifecycle(page, provider, ({ body }) => body.kind === 'items' ? { json: listing } : undefined);
+  await openProvider(page, url, provider);
+  await authenticate(page, provider);
+  // Jira has one project here, which is chosen without asking.
+  if (provider === 'azure-devops') await pick(page, 'Project', 'Lab');
+  return { ...api, picker: page.locator('.item-picker') };
+};
+
+test('an item without a type is said, with no control to map it', async ({ page, workspace: { url } }) => {
+  const { picker } = await picking(page, url, 'jira-cloud', { limited: false, options: [{ id: 'LAB-9', name: 'Lost', detail: 'LAB-9', disabled: true }] });
+  await expect(picker.locator('.type-list li')).toHaveText(['Type not sent by the provider · 1']);
+  await expect(picker.locator('.types-head')).toHaveText('Other types');
+  await expect(picker.getByRole('combobox')).toHaveCount(0);
+  await expect(picker.getByRole('button', { name: 'Reload list' })).toBeVisible();
+});
+
+test('two types with one name have a control each that says which', async ({ page, workspace: { url } }) => {
+  const risk = (id: string, type: string) => ({ id, name: id, detail: id, type: { name: 'Risk', id: type }, disabled: true });
+  const { picker } = await picking(page, url, 'jira-cloud', { limited: false, options: [risk('LAB-1', '10'), risk('LAB-2', '11')] });
+  await expect(picker.locator('.type-list li span')).toHaveText(['Risk 1 · 1', 'Risk 2 · 1']);
+  await expect(picker.getByRole('combobox', { name: 'Read as: Risk 1' })).toHaveCount(1);
+  await expect(picker.getByRole('combobox', { name: 'Read as: Risk 2' })).toHaveCount(1);
+});
+
+test('a list without the levels of the process says why no type is read', async ({ page, workspace: { url } }) => {
+  const { picker } = await picking(page, url, 'azure-devops', { ...tree, refused: true });
+  await expect(picker.getByText('The provider refused this request. Check the permissions of the token for this project.')).toBeVisible();
+  await noOverflow(page);
+  expect((await new AxeBuilder({ page }).include('.provider-connection').analyze()).violations).toEqual([]);
+});
+
+test('mapping a type keeps what was added by hand of another type', async ({ page, workspace: { url } }) => {
+  const other = { id: '8', name: 'Open question', detail: '#8 · Issue', type: { name: 'Issue' }, disabled: true };
+  const { picker } = await picking(page, url, 'azure-devops', { limited: false, options: [...tree.options, other] });
+  await page.getByText('Add IDs manually').click();
+  await page.getByLabel('Item IDs, separated by commas').fill('8');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await picker.getByRole('combobox', { name: 'Read as: Risk' }).selectOption('decision');
+  await expect(picker.locator('.item-count')).toHaveText('1 selected');
+});
+
+test('a refresh of the capture keeps a mapping of the selector that no read has used', async ({ page, workspace: { url } }) => {
+  const { picker, calls } = await picking(page, url, 'azure-devops', tree);
+  await picker.getByRole('checkbox', { name: 'Booking' }).first().check();
+  await page.getByRole('button', { name: 'Read and open in Analyze' }).click();
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  const readAs = picker.getByRole('combobox', { name: 'Read as: Risk' });
+  await readAs.selectOption('requirement');
+  await picker.getByRole('checkbox', { name: 'Double booking' }).check();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await showList(page);
+  await captureCard(page).getByRole('button', { name: 'Refresh' }).click();
+  await expect.poll(() => calls.filter(call => call.path === 'read').length).toBe(2);
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await expect(readAs).toHaveValue('requirement');
+  await expect(picker.getByRole('checkbox', { name: 'Double booking' })).toBeChecked();
 });
