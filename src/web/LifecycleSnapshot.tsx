@@ -3,19 +3,20 @@ import { flushSync } from 'react-dom';
 import { isProvider, providerNames, type WorkbenchSource } from './ProviderConnection.js';
 import { Countdown } from './Countdown.js';
 import { ActionIcon, SourceCard } from './SourceCard.js';
+import { StrokeIcon } from './SourcesPage.js';
 import { Hint } from './Hint.js';
-import { CaptureItems, itemTitle, itemType, useMatches, type CaptureListHandle, type CaptureView } from './CaptureItems.js';
+import { CaptureItems, fieldName, itemNames, itemType, useMatches, type CaptureListHandle, type CaptureView } from './CaptureItems.js';
 import {
-  blankText, isBlank, isCriteria, isTechnical, itemKey, itemReading, jiraProjectKey, missingFields, observed, projectField, shortKeys,
-  readable, sortItems, summarize,
-  type CaptureLimits, type CaptureSummary, type Field, type Filter, type Item,
+  fieldIdentifier, outsideName, isCriteria, isTechnical, itemKey, itemReading, jiraProjectKey, observed, projectField, shortKeys,
+  readable, relationGaps, sameGap, sortItems, summarize,
+  type CaptureLimits, type CaptureSummary, type Field, type Filter, type Item, type RelationGap,
 } from './capture-model.js';
 import { LifecycleCaptureGuide } from './LifecycleCaptureGuide.js';
 import { t, type MessageKey } from '../core/i18n.js';
 import { LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import {
   dependenciesUnread, formatUnproven, inspectSourceSnapshot, LIFECYCLE_SNAPSHOT_LIMIT, LifecycleSnapshotError, parentOf, parseSourceSnapshot,
-  snapshotText, unprovenFormats, type SourceSnapshotV1,
+  snapshotText, unprovenFormat, type SourceSnapshotV1,
 } from '../core/lifecycle.js';
 import type { Language } from '../core/types.js';
 import { LimitHint } from './LimitHint.js';
@@ -62,11 +63,19 @@ export function LifecycleSnapshot({ language, onRead }: { language: Language; on
   </div>;
 }
 
+/** What is said of a value that was not read as text. One that was read carries no label. */
 const fieldStates = {
-  observed: 'lifecycle.reading.field.observed', absent: 'lifecycle.reading.field.absent',
-  unknown: 'lifecycle.reading.field.unknown', unsupported: 'lifecycle.reading.field.unsupported',
+  absent: 'lifecycle.reading.field.absent', unknown: 'lifecycle.reading.field.unknown', unsupported: 'lifecycle.reading.field.unsupported',
   forbidden: 'lifecycle.reading.field.forbidden', 'not-applicable': 'lifecycle.reading.field.not-applicable',
-} as const satisfies Record<Field['coverage'], MessageKey>;
+} as const satisfies Record<Exclude<Field['coverage'], 'observed'>, MessageKey>;
+/** Only these, and a text whose format is not proven, are marked, and their card says why. */
+const causes: Partial<Record<Field['coverage'], MessageKey>> = {
+  unknown: 'lifecycle.reading.cause.unknown', unsupported: 'lifecycle.reading.cause.unsupported', forbidden: 'lifecycle.reading.cause.forbidden',
+};
+const identifierKinds = {
+  azure: 'lifecycle.reading.identifier.azure', jira: 'lifecycle.reading.identifier.jira', github: 'lifecycle.reading.identifier.github',
+  spectorque: 'lifecycle.reading.identifier.spectorque', unknown: 'lifecycle.reading.identifier.unknown',
+} as const satisfies Record<ReturnType<typeof fieldIdentifier>['source'], MessageKey>;
 const statuses = {
   complete: ['lifecycle.reading.status.complete', 'lifecycle.reading.why.complete'],
   content: ['lifecycle.reading.status.content', 'lifecycle.reading.why.content'],
@@ -74,20 +83,12 @@ const statuses = {
   none: ['lifecycle.reading.status.none', 'lifecycle.reading.why.none'],
 } as const satisfies Record<CaptureSummary['status'], [MessageKey, MessageKey]>;
 
-/** What is said about an empty text: in the summary, as the title of its explanation, and in the item. */
+/** What is said about an empty text: in the summary, and as the title of its explanation. */
 const blankNames = {
-  body: { gap: 'lifecycle.reading.gap.blankBody', title: 'lifecycle.reading.filter.blankBody', item: 'lifecycle.reading.itemBlankBody' },
-  criteria: { gap: 'lifecycle.reading.gap.blankCriteria', title: 'lifecycle.reading.filter.blankCriteria', item: 'lifecycle.reading.itemBlankCriteria' },
-  both: { gap: 'lifecycle.reading.gap.blank', title: 'lifecycle.reading.filter.blank', item: 'lifecycle.reading.itemBlank' },
-} as const satisfies Record<CaptureSummary['blank'], Record<'gap' | 'title' | 'item', MessageKey>>;
-
-const knownFields: Record<string, MessageKey> = {
-  title: 'lifecycle.reading.fieldTitle', body: 'lifecycle.connection.fieldBody', state: 'lifecycle.connection.fieldState',
-};
-function fieldName(language: Language, field: Field) {
-  const known = Object.hasOwn(knownFields, field.id) ? knownFields[field.id] : isCriteria(field.id) ? 'lifecycle.connection.fieldCriteria' : undefined;
-  return { name: known ? t(language, known) : projectField(field)?.name ?? field.id, known: Boolean(known) };
-}
+  body: { gap: 'lifecycle.reading.gap.blankBody', title: 'lifecycle.reading.filter.blankBody' },
+  criteria: { gap: 'lifecycle.reading.gap.blankCriteria', title: 'lifecycle.reading.filter.blankCriteria' },
+  both: { gap: 'lifecycle.reading.gap.blank', title: 'lifecycle.reading.filter.blank' },
+} as const satisfies Record<CaptureSummary['blank'], Record<'gap' | 'title', MessageKey>>;
 
 const narrowQuery = '(max-width: 760px)';
 function subscribeNarrow(changed: () => void) {
@@ -116,7 +117,7 @@ const whyHidden = (withoutRepo?: boolean) => withoutRepo ? 'lifecycle.reading.wh
 function ReadingSummary({ language, summary, github, withoutRepo, onFilter }: {
   language: Language; summary: CaptureSummary; github: boolean; withoutRepo?: boolean; onFilter: (filter: Filter) => void;
 }) {
-  const { count, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded, extra, format, blank, filters, status } = summary;
+  const { count, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded, extra, format, blank, filters, relations, status } = summary;
   // A filter that keeps every item shows nothing new.
   const open = (filter: Filter) => filters[filter] < count ? () => onFilter(filter) : undefined;
   const size = LIFECYCLE_SNAPSHOT_LIMIT / 1_000_000;
@@ -144,6 +145,10 @@ function ReadingSummary({ language, summary, github, withoutRepo, onFilter }: {
     title={t(language, 'lifecycle.reading.title.extra')} why={t(language, 'lifecycle.reading.why.extra')}/>);
   if (format) gaps.push(<Gap key="format" quiet language={language} text={t(language, 'lifecycle.reading.gap.format', { count: format })}
     title={t(language, 'lifecycle.reading.title.format')} why={t(language, 'lifecycle.reading.why.format')}/>);
+  for (const { relation, coverage } of relations) {
+    const text = t(language, sharedGaps[relation][coverage]!);
+    gaps.push(<Gap key={relation} quiet language={language} text={text} title={text} why={t(language, relationCauses[coverage])}/>);
+  }
   const noun = total === undefined ? 'lifecycle.reading.headline.items' : github ? 'lifecycle.reading.headline.cards' : 'lifecycle.reading.headline.selected';
   return <section className="reading-summary" aria-labelledby="reading-heading">
     <header><h2 id="reading-heading">{t(language, noun, { count, total: total ?? count })}</h2>
@@ -156,52 +161,140 @@ function ReadingSummary({ language, summary, github, withoutRepo, onFilter }: {
   </section>;
 }
 
-function ItemDetail({ language, item, items, withoutRepo, onOpen, headingRef }: {
-  language: Language; item: Item; items: Item[]; withoutRepo?: boolean; onOpen: (id: string) => void; headingRef: React.Ref<HTMLHeadingElement>;
+/** An identifier of the underlying model, in the card that says what it is. */
+const Identified = ({ kind, value }: { kind: string; value: string }) => <span>{kind}: <code>{value}</code></span>;
+
+const relationNames = {
+  dependencies: 'lifecycle.reading.relations.dependencies', parent: 'lifecycle.reading.relations.parent', links: 'lifecycle.reading.relations.links',
+} as const satisfies Record<RelationGap['relation'], MessageKey>;
+/** A gap that every item shares, as the summary says it. */
+const sharedGaps: Record<RelationGap['relation'], Partial<Record<RelationGap['coverage'], MessageKey>>> = {
+  dependencies: { unknown: 'lifecycle.reading.allItems.dependencies.unknown', forbidden: 'lifecycle.reading.allItems.dependencies.forbidden' },
+  parent: { unknown: 'lifecycle.reading.allItems.parent.unknown', forbidden: 'lifecycle.reading.allItems.parent.forbidden' },
+  links: { unknown: 'lifecycle.reading.allItems.links.unknown', partial: 'lifecycle.reading.allItems.links.partial' },
+};
+const relationCauses = {
+  unknown: 'lifecycle.reading.relationCause.unknown', forbidden: 'lifecycle.reading.cause.forbidden', partial: 'lifecycle.reading.relationCause.partial',
+} as const satisfies Record<RelationGap['coverage'], MessageKey>;
+
+/** One line for what of the relations of an item was not read. A relation read in part is never called unread. */
+function relationLine(language: Language, gaps: RelationGap[]) {
+  const name = ({ relation, coverage }: RelationGap) => coverage !== 'forbidden' ? t(language, relationNames[relation])
+    : t(language, 'lifecycle.reading.relations.forbidden', { name: t(language, relationNames[relation]) });
+  const unread = gaps.filter(gap => gap.coverage !== 'partial').map(name).join(', ');
+  const part = gaps.filter(gap => gap.coverage === 'partial').map(name).join(', ');
+  if (!part) return t(language, 'lifecycle.reading.relations.notRead', { list: unread });
+  return unread ? t(language, 'lifecycle.reading.relations.both', { list: unread, part }) : t(language, 'lifecycle.reading.relations.inPart', { list: part });
+}
+
+/** What a project is called when the capture holds only its identifier. */
+const unnamedProjects = {
+  'azure-devops': 'lifecycle.reading.unnamedProject.azure-devops', 'jira-cloud': 'lifecycle.reading.unnamedProject.jira-cloud',
+  'github-projects': 'lifecycle.reading.unnamedProject.github-projects',
+} as const satisfies Record<SourceSnapshotV1['source']['provider'], MessageKey>;
+
+const WarningIcon = () => <StrokeIcon path="M12 4 2.5 20h19L12 4m0 6v4.5m0 2.5v.5" size={15}/>;
+
+function ItemDetail({ language, provider, item, items, names, shared, withoutRepo, onOpen, headingRef }: {
+  language: Language; provider: string; item: Item; items: Item[]; names: Map<string, string>; shared: RelationGap[]; withoutRepo?: boolean; onOpen: (id: string) => void;
+  headingRef: React.Ref<HTMLHeadingElement>;
 }) {
   const reading = itemReading(item);
-  const missing = missingFields(item).filter(field => field.id !== 'content-id');
+  const parent = parentOf(item);
+  const gaps = relationGaps(item);
+  const here = gaps.filter(gap => !shared.some(sameGap(gap)));
+  // Items that the capture cannot name are numbered, so two of them never look alike.
+  const unnamed = [...new Set([...(parent.coverage === 'observed' ? [parent.id] : []), ...item.dependencies])]
+    .filter(id => !outsideName(provider, id) && !items.some(entry => entry.id === id));
+  const outside = (id: string) => outsideName(provider, id) ?? <Hint language={language} title={outsideLabel(id)}
+    label={<span className="field-name">{outsideLabel(id)}</span>}>
+    <Identified kind={t(language, 'lifecycle.reading.identifier.unknownItem')} value={id}/></Hint>;
+  const outsideLabel = (id: string) => unnamed.length > 1 ? t(language, 'lifecycle.reading.outsideNumbered', { number: unnamed.indexOf(id) + 1 })
+    : t(language, 'lifecycle.reading.outside');
   const related = (ids: string[]) => ids.map((id, index) => {
     const target = items.find(entry => entry.id === id);
-    return <span key={id}>{index > 0 && ', '}{target ? <button type="button" className="quiet-action" onClick={() => onOpen(id)}>{itemTitle(language, target)}</button> : id}</span>;
+    return <span key={id}>{index > 0 && ', '}{target ? <button type="button" className="quiet-action" onClick={() => onOpen(id)}>{names.get(id)}</button> : outside(id)}</span>;
   });
-  const parent = parentOf(item);
+  /** What the mark of a field says, and why. */
+  const mark = (field: Field) => {
+    if (unprovenFormat(item, field.id)) return { state: t(language, 'lifecycle.reading.field.format'), cause: t(language, 'lifecycle.reading.cause.format') };
+    const cause = causes[field.coverage];
+    return { state: field.coverage === 'observed' ? undefined : t(language, fieldStates[field.coverage]), cause: cause && t(language, cause) };
+  };
   // What a person wrote comes first; identifiers and other provider data follow.
   const rank = (field: Field) => field.id === 'body' || isCriteria(field.id) ? 0 : field.id === 'state' ? 1 : isTechnical(field.id) ? 3 : 2;
-  const fields = item.fields.filter(field => field.id !== 'title' && field.id !== 'parent-project-item' &&
+  // The title and the parent are shown above, unless there is something to say about them.
+  const fields = item.fields.filter(field => (field.id !== 'title' && field.id !== 'parent-project-item' || mark(field).cause) &&
     !dependenciesUnread(field) && !formatUnproven(field, item)).sort((a, b) => rank(a) - rank(b));
   const main = fields.filter(field => rank(field) < 3);
   const technical = fields.filter(field => rank(field) === 3);
+  // Two fields with one label are told apart by where each comes from: in a GitHub card, its content or the Project.
+  const card = observed(item, 'project-item-type');
+  const origin = (field: Field) => {
+    if (provider !== 'github-projects') return undefined;
+    if (field.id.startsWith('project-field:')) return t(language, 'lifecycle.reading.originProject');
+    if (fieldIdentifier(provider, field.id).source !== 'spectorque') return undefined;
+    return card === undefined ? t(language, 'lifecycle.reading.card') : itemType(language, item);
+  };
+  const twins = new Map<string, Field[]>();
+  for (const field of fields) twins.set(fieldName(language, field), [...twins.get(fieldName(language, field)) ?? [], field]);
+  const apart = (field: Field) => {
+    const name = fieldName(language, field);
+    const group = twins.get(name)!;
+    if (group.length < 2) return { name };
+    const origins = group.map(origin);
+    // By number, in the order shown, when the origin does not tell them apart or the fields have no name.
+    if (name === t(language, 'lifecycle.reading.unnamedField') || origins.includes(undefined) || new Set(origins).size < group.length) {
+      return { name: name + ' ' + (group.indexOf(field) + 1) };
+    }
+    return { name, from: '· ' + origin(field) };
+  };
   const row = (field: Field) => {
-    const { name, known } = fieldName(language, field);
+    const { name, from } = apart(field);
+    const title = [name, from].filter(Boolean).join(' ');
+    const { source, value: identifier } = fieldIdentifier(provider, field.id);
+    const { state, cause } = mark(field);
     const value = field.coverage === 'observed' ? projectField(field)?.value ?? readable(field.evidence) : undefined;
-    const prose = !(field.id === 'state' || projectField(field) || isTechnical(field.id));
+    // The identifier of the content is data of the provider, so it waits in the card.
+    const hidden = field.id === 'content-id';
+    const prose = !(field.id === 'title' || field.id === 'state' || projectField(field) || isTechnical(field.id));
+    const problem = cause ? ' problem' : '';
     return <li key={field.id}>
-      <div><strong>{name}</strong>{known && <code className="fine">{field.id}</code>}
-        {!prose && value !== undefined && <span className="field-value">{value}</span>}
-        <span className={'coverage ' + field.coverage}>{t(language, fieldStates[field.coverage])}</span></div>
+      <div><Hint language={language} title={title} name={[title, state].filter(Boolean).join(', ')} label={<>
+        {cause && <WarningIcon/>}
+        <span className={'field-name field-label' + problem}>{name}</span>
+        {from && <>{' '}<span className="field-state">{from}</span></>}
+        {state && <>{' '}<span className={'field-state' + problem}>{state}</span></>}</>}>
+        <Identified kind={t(language, identifierKinds[source])} value={identifier}/>
+        {hidden && value !== undefined && <Identified kind={t(language, 'lifecycle.reading.value')} value={value}/>}
+        {cause && <span>{cause}</span>}
+      </Hint>
+        {!prose && !hidden && value !== undefined && <span className="field-value">{value}</span>}</div>
       {prose && value !== undefined && <blockquote>{value}</blockquote>}
     </li>;
   };
+  const flagged = [...new Set(technical.flatMap(field => { const { state, cause } = mark(field); return cause ? [state!] : []; }))];
+  const key = itemKey(item, provider);
+  const type = itemType(language, item);
   return <section className="capture-item" aria-labelledby="capture-item-heading">
-    <h2 id="capture-item-heading" ref={headingRef} tabIndex={-1}>{itemTitle(language, item)}</h2>
-    <p className="fine">{[itemKey(item) ?? item.id, itemType(language, item)].filter(Boolean).join(' · ')}</p>
+    <h2 id="capture-item-heading" ref={headingRef} tabIndex={-1}>{names.get(item.id)}</h2>
+    {key ? <p className="fine">{[key, type].filter(Boolean).join(' · ')}</p>
+      : <p className="fine"><Hint language={language} title={type ?? t(language, 'lifecycle.reading.card')}
+        label={<span className="field-name">{type ?? t(language, 'lifecycle.reading.card')}</span>}>
+        <Identified kind={t(language, 'lifecycle.reading.identifier.unknownItem')} value={item.id}/></Hint></p>}
     {reading === 'hidden' && <p className="item-note">{t(language, 'lifecycle.reading.itemHidden')}
       <Hint language={language} title={t(language, 'lifecycle.reading.filter.hidden')}>{t(language, whyHidden(withoutRepo))}</Hint></p>}
-    {reading === 'content' && <p className="item-note">{t(language, 'lifecycle.reading.itemMissing', { fields: missing.map(field => fieldName(language, field).name).join(', ') })}
-      <Hint language={language} title={t(language, 'lifecycle.reading.filter.content')}>{t(language, 'lifecycle.reading.why.missing')}</Hint></p>}
+    {/* The general note is for what nothing else says. */}
     {reading === 'extra' && <p className="item-note quiet">{t(language, 'lifecycle.reading.itemExtra')}
       <Hint language={language} title={t(language, 'lifecycle.reading.title.extra')}>{t(language, 'lifecycle.reading.why.extra')}</Hint></p>}
-    {unprovenFormats(item).map(id => <p key={id} className="item-note quiet">
-      {t(language, 'lifecycle.format-unproven', { field: fieldName(language, item.fields.find(field => field.id === id)!).name })}</p>)}
-    {item.fields.some(dependenciesUnread) && <p className="item-note quiet">{t(language, 'lifecycle.dependencies-unread')}</p>}
-    {isBlank(item) && <p className="item-note quiet">{t(language, blankNames[blankText([item])].item)}</p>}
+    {here.length > 0 && <p className="item-note relations"><WarningIcon/> {relationLine(language, here)}</p>}
     {parent.coverage === 'observed' && <p className="fine">{t(language, 'lifecycle.reading.partOf')} {related([parent.id])}</p>}
     {item.dependencies.length > 0 && <p className="fine">{t(language, 'lifecycle.connection.dependsOn')} {related(item.dependencies)}</p>}
     {main.length > 0 && <>
       <h3>{t(language, 'lifecycle.connection.fields')} <Hint language={language} title={t(language, 'lifecycle.reading.title.fieldStates')}>{t(language, 'lifecycle.reading.why.fieldStates')}</Hint></h3>
       <ul className="capture-fields">{main.map(row)}</ul></>}
-    {technical.length > 0 && <details className="capture-technical"><summary>{t(language, 'lifecycle.reading.technical')}</summary>
+    {technical.length > 0 && <details className="capture-technical"><summary>{t(language, 'lifecycle.reading.technical')}
+      {flagged.length > 0 && <>{' '}<span className="technical-mark"><WarningIcon/> {flagged.join(', ')}</span></>}</summary>
       <ul className="capture-fields">{technical.map(row)}</ul></details>}
   </section>;
 }
@@ -235,8 +328,9 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   const summaryHeading = useRef<HTMLHeadingElement>(null);
   const listScroll = useRef(0);
   const items = useMemo(() => sortItems(snapshot.items), [snapshot]);
-  const keys = useMemo(() => shortKeys(snapshot.items), [snapshot]);
+  const keys = useMemo(() => shortKeys(snapshot.items, snapshot.source.provider), [snapshot]);
   const summary = useMemo(() => summarize(snapshot, limits), [snapshot, limits]);
+  const names = useMemo(() => itemNames(language, items, snapshot.source.provider), [language, items, snapshot]);
   const matches = useMatches(items, view);
   const item = items.find(entry => entry.id === chosen);
   const position = matches.findIndex(match => match.item.id === item?.id);
@@ -288,17 +382,26 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
   const tenant = /^https:\/\/([^./]+)\.(?:visualstudio\.com|atlassian\.net)$/.exec(snapshot.source.origin)?.[1];
   const live = isProvider(source);
   const openOnly = snapshot.source.provider === 'github-projects' && snapshot.scope.endsWith(' is:open');
-  const scopeText = openOnly ? snapshot.scope.slice(0, -' is:open'.length) + ' · ' + t(language, 'lifecycle.connection.openOnly')
-    : snapshot.scope === snapshot.source.projectId ? jiraProjectKey(snapshot) ?? snapshot.scope : snapshot.scope;
-  const scope = (live ? '' : provider + ' · ') + (tenant ? tenant + ' › ' : '') + scopeText;
+  const recorded = openOnly ? snapshot.scope.slice(0, -' is:open'.length) : snapshot.scope;
+  // A scope that is only the identifier of the project has no name to show, unless the items give Jira's key.
+  const key = recorded === snapshot.source.projectId ? jiraProjectKey(snapshot) : undefined;
+  const unnamed = recorded === snapshot.source.projectId && !key;
+  const scopeName = unnamed ? t(language, unnamedProjects[snapshot.source.provider]) : key ?? recorded;
+  const openText = openOnly ? ' · ' + t(language, 'lifecycle.connection.openOnly') : '';
+  const projectCard = <Hint language={language} title={t(language, 'lifecycle.connection.scope')} label={<span className="field-name">{scopeName}</span>}>
+    <Identified kind={t(language, 'lifecycle.reading.identifier.project', { provider })} value={snapshot.source.projectId}/></Hint>;
+  const before = (live ? '' : provider + ' · ') + (tenant ? tenant + ' › ' : '');
+  const scope = unnamed ? <>{before}{projectCard}{openText}</> : before + scopeName + openText;
   // An Azure area path already starts with the project.
-  const title = project && project !== scopeText && !snapshot.scope.startsWith(project) ? project : undefined;
+  const title = project && project !== scopeName && !snapshot.scope.startsWith(project) ? project : undefined;
   const [statusName, statusWhy] = statuses[summary.status];
-  // "Other provider data is missing" is not true when the only gap is the proof of a format.
-  const why = summary.status === 'content' && !summary.extra ? 'lifecycle.reading.why.contentFormat' : statusWhy;
+  // "Other provider data is missing" is not true when the only gaps are the proof of a format, or relations that are named.
+  const why = summary.status !== 'content' || summary.extra ? statusWhy
+    : summary.format && !items.some(entry => relationGaps(entry).length) ? 'lifecycle.reading.why.contentFormat' : 'lifecycle.reading.why.contentRelations';
   const amount = summary.total === undefined ? t(language, 'ui.source.items', { count: summary.count })
     : t(language, 'lifecycle.reading.shown', { shown: summary.count, count: summary.total });
   const Title = narrow ? 'h1' : 'h2';
+  const capturedAt = new Date(snapshot.capturedAt).toLocaleString(language);
   const step = (by: number) => { const next = matches[position + by]; if (next) show(next.item.id); };
   return <section className="capture-workspace" ref={root}>
     <p role="status" className="sr-only">{t(language, refreshing ? 'ui.source.refreshing' : soon ? 'lifecycle.connection.expiresSoon' : 'lifecycle.loaded')}</p>
@@ -320,7 +423,7 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
             : <button type="button" onClick={onChangeSource}>{t(language, 'ui.source.reconnect')}</button>}
         {live && <button type="button" className="quiet-action" onClick={onClose}>{t(language, 'lifecycle.connection.resumePrevious')}</button>}
       </SourceCard>
-      <CaptureItems ref={list} language={language} items={items} matches={matches} keys={keys} view={view} onView={setView} summary={summary}
+      <CaptureItems ref={list} language={language} items={items} names={names} matches={matches} keys={keys} view={view} onView={setView} summary={summary}
         selected={item?.id} follow={!narrow} onSelect={show} onOpen={open} onSummary={() => narrow ? open() : show()}/>
     </div></aside>}
     {detailShown && <main className="analysis">
@@ -336,16 +439,18 @@ export function SnapshotEvidence({ snapshot, language, imported, limits, account
         if (typeof headingRef === 'function') headingRef(element); else if (headingRef) headingRef.current = element;
       }}>{t(language, 'lifecycle.connection.captureEvidence')}</h1>
         <span className="pill">{t(language, 'lifecycle.connection.readOnlyLabel')}</span></div>
-      {item ? <ItemDetail key={item.id} withoutRepo={limits?.withoutRepo} language={language} item={item} items={items} onOpen={open} headingRef={itemHeading}/> : <>
+      {item ? <ItemDetail key={item.id} withoutRepo={limits?.withoutRepo} language={language} provider={snapshot.source.provider} item={item} items={items} names={names} shared={summary.relations} onOpen={open} headingRef={itemHeading}/> : <>
         <ReadingSummary withoutRepo={limits?.withoutRepo} language={language} summary={summary} github={snapshot.source.provider === 'github-projects'} onFilter={filterBy}/>
         <section className="provenance" aria-labelledby="provenance-heading">
           <h2 id="provenance-heading">{t(language, 'lifecycle.connection.provenance')}</h2>
           <dl>
             <div><dt>{t(language, 'lifecycle.connection.provider')}</dt><dd>{provider}<small>{snapshot.source.origin}</small></dd></div>
-            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{title && <>{title}<br/></>}{scopeText}{scopeText !== snapshot.source.projectId && <small>{snapshot.source.projectId}</small>}</dd></div>
+            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{title && <>{title}<br/></>}{projectCard}{openText}</dd></div>
             {account && <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{account}</dd></div>}
-            <div><dt>{t(language, 'lifecycle.connection.capturedAt')}</dt><dd>{new Date(snapshot.capturedAt).toLocaleString(language)}</dd></div>
-            <div><dt>{t(language, 'lifecycle.connection.revision')}</dt><dd><code title={snapshot.revision.value}>{snapshot.revision.value.slice(0, 12)}</code></dd></div>
+            <div><dt>{t(language, 'lifecycle.connection.capturedAt')}</dt><dd><Hint language={language} title={t(language, 'lifecycle.connection.revision')}
+              name={t(language, 'lifecycle.reading.revisionName', { date: capturedAt })} label={<span className="field-name">{capturedAt}</span>}>
+              <Identified kind={snapshot.revision.kind === 'sha256' ? 'SHA-256' : t(language, 'lifecycle.reading.identifier.revision', { provider })}
+                value={snapshot.revision.value}/></Hint></dd></div>
           </dl>
         </section>
       </>}

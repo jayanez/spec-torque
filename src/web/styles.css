@@ -233,10 +233,12 @@
 .provenance { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.25rem; margin-block-end: 1.25rem }
 .provenance h2 { font-size: .95rem; margin-block-end: .8rem }
 .provenance dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .9rem 1.5rem; margin: 0 }
-.provenance dd small { display: block; font-size: .75rem; font-weight: 400; color: var(--muted); margin-block-start: .15rem }
+.provenance dd { line-height: 24px } /* the height of a value that opens a card, so every first line sits level */
+.provenance .hint-labelled { vertical-align: top }
+.provenance dd small { display: block; line-height: 1.4; font-size: .75rem; font-weight: 400; color: var(--muted); margin-block-start: .15rem }
 .coverage { display: inline-block; font-size: .7rem; font-weight: 650; padding: .1rem .45rem; border-radius: 999px; border: 1px solid #c4d1d9; background: #f1f5f7; color: #3d5866; white-space: nowrap }
-.coverage.complete, .coverage.content, .coverage.observed { border-color: #b9d3c6; background: #e8f4ee; color: #1e5a49 }
-.coverage.incomplete, .coverage.none, .coverage.unknown, .coverage.unsupported, .coverage.forbidden { border-color: #e3cb9c; background: #fff4df; color: #7a5210 }
+.coverage.complete, .coverage.content { border-color: #b9d3c6; background: #e8f4ee; color: #1e5a49 }
+.coverage.incomplete, .coverage.none { border-color: #e3cb9c; background: #fff4df; color: #7a5210 }
 .capture-fields { list-style: none; margin: 0; padding: 0 }
 .capture-item h2 { margin-block-end: .3rem }
 .capture-item h3 { margin: 1.1rem 0 .5rem }
@@ -328,6 +330,20 @@
 .hint-trigger { display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--accent) }
 .hint-trigger:hover, .hint-trigger[aria-expanded=true] { background: #dcebf0; color: var(--ink) }
 .hint-trigger:focus-visible { outline-offset: 0 }
+/* A text that opens its card: the dotted underline says so. It is as tall as a touch target (WCAG 2.5.8). */
+.hint-labelled { max-inline-size: 100%; margin: 0; line-height: inherit }
+.hint-text { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: .4rem; inline-size: auto; block-size: auto; min-block-size: 24px; max-inline-size: 100%; border-radius: .3rem; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere }
+.field-name { min-inline-size: 0; text-decoration: underline dotted; text-decoration-thickness: from-font; text-underline-offset: .25em }
+.field-label { font-weight: 650; color: var(--ink) }
+.field-state { font-weight: 400; color: var(--muted) }
+.field-label.problem, .field-state.problem { color: #7a5210 }
+.field-state.problem { font-weight: 650 }
+.hint-text > svg { flex: none; color: #7a5210 }
+.technical-mark { color: #7a5210; font-weight: 650 }
+.technical-mark svg { vertical-align: text-bottom }
+.hint-card strong, .hint-labelled .field-name { min-inline-size: 0; overflow-wrap: anywhere }
+.hint-card code { overflow-wrap: anywhere; font-size: .75rem }
+.hint-card span > span { display: block }
 .hint-card { position: fixed; inset: 0 auto auto 0; margin: 0; overflow: visible; inline-size: max-content; max-inline-size: min(20rem, calc(100vw - 16px)); padding: .75rem .9rem; border: 1px solid #c5d6de; border-radius: .6rem; background: white; color: #213746; box-shadow: 0 1px 2px rgba(23,63,79,.08), 0 10px 28px rgba(23,63,79,.18); font-size: .8rem; font-weight: 400; line-height: 1.5; text-align: start; white-space: normal; letter-spacing: normal; text-transform: none }
 .hint-card:popover-open { display: grid; gap: .25rem; animation: hint-in .12s ease-out }
 .hint-card strong { font-size: .82rem; font-weight: 650; color: var(--ink) }
@@ -385,9 +401,11 @@
 .reading-gaps button:not(.hint-trigger) { border: 0; background: none; padding: .35rem 0; font-size: .88rem; color: var(--accent); text-align: start }
 .reading-gaps button:not(.hint-trigger):hover { text-decoration: underline; text-underline-offset: .2em }
 .item-note { font-size: .85rem; font-weight: 600; color: #7a5210; margin: .4rem 0 }
+.item-note.relations svg { vertical-align: text-bottom }
 .item-note.quiet { font-weight: 400; color: var(--muted) }
 .capture-item h2:focus, .page-heading h1:focus { outline: none }
-.capture-fields .field-value { overflow-wrap: anywhere }
+.capture-fields .field-value { min-inline-size: 0; overflow-wrap: anywhere }
+.capture-fields code.fine { min-inline-size: 0 }
 .capture-technical { margin-block-start: .8rem; font-size: .82rem }
 .capture-technical summary { cursor: pointer; font-weight: 600; color: var(--muted) }
 .app > .capture-workspace { flex: 1 0 auto }

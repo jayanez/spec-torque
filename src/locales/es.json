@@ -419,12 +419,12 @@
         "unread": "No leído"
       },
       "field": {
-        "observed": "Leído",
         "absent": "Vacío",
         "unknown": "No recibido",
         "unsupported": "No compatible",
         "forbidden": "Sin permiso",
-        "not-applicable": "No aplica a este tipo"
+        "not-applicable": "No aplica a este tipo",
+        "format": "Formato sin probar"
       },
       "status": {
         "complete": "Lectura completa",
@@ -439,11 +439,7 @@
         "selected": "{{count}} de {{total}} seleccionados en esta lectura"
       },
       "itemHidden": "El proveedor no entregó el contenido de esta tarjeta.",
-      "itemMissing": "Sin leer: {{fields}}.",
       "itemExtra": "Su texto está leído. No incluye todos sus datos adicionales.",
-      "itemBlank": "En el origen, la descripción o los criterios están vacíos.",
-      "itemBlankBody": "En el origen, la descripción está vacía.",
-      "itemBlankCriteria": "En el origen, los criterios están vacíos.",
       "gap": {
         "size_one": "{{count}} no cabe en {{size}} MB",
         "size_other": "{{count}} no caben en {{size}} MB",
@@ -480,12 +476,13 @@
         "returned": "Seleccionados que no llegaron",
         "extra": "Datos adicionales no incluidos",
         "format": "Formato del texto sin probar",
-        "fieldStates": "Qué significa cada etiqueta"
+        "fieldStates": "Cómo leer los campos"
       },
       "why": {
         "complete": "Se leyeron todos los elementos y campos de este ámbito.",
         "content": "El texto de todos los elementos de la lista está leído. Faltan otros datos del proveedor, y la lectura no registra cuáles.",
         "contentFormat": "El texto de todos los elementos de la lista está leído. No se pudo probar el formato de parte de él: se conserva como HTML y no se actualiza.",
+        "contentRelations": "El texto de todos los elementos de la lista está leído. Algunas relaciones no se leyeron por completo: el resumen o el elemento las nombra.",
         "incomplete": "Faltan elementos o parte de su contenido. El resumen indica qué falta. SpecTorque nunca rellena lo que no pudo leer.",
         "none": "No se pudo leer nada de este ámbito.",
         "sizeProject": "Una lectura guarda como máximo {{size}} MB. Se incluyen las primeras tarjetas del Project que caben. Para hacer sitio, lee solo las abiertas, divide el Project o archiva las que no necesites.",
@@ -502,8 +499,69 @@
         "extra": "Su texto está leído. El proveedor guarda además otros datos, como etiquetas, hitos o jerarquía, que la lectura no incluye del todo.",
         "format": "Su texto se ha leído, pero no se pudo probar su formato: se conserva como HTML y no se actualiza.",
         "blank": "El campo existe en el origen, pero está vacío. No es un fallo de lectura.",
-        "fieldStates": "Leído: el texto original está guardado aquí. Vacío: en el origen no hay texto. No recibido: el proveedor no lo envió. No compatible: es demasiado largo o su formato no se puede leer. Sin permiso: el proveedor no dejó que esta cuenta lo viera. No aplica a este tipo: los elementos de este tipo no lo tienen.",
+        "fieldStates": "Un campo sin marca se ha leído. Un aviso marca un valor que falta o cuyo formato no está probado; «Vacío» y «No aplica a este tipo» no son fallos. Selecciona el nombre de un campo para ver su identificador y, si tiene aviso, el motivo.",
         "recorded": "La lectura registra por qué. Consulta «Evidencia como texto»."
+      },
+      "fieldContentId": "Identificador del contenido",
+      "fieldCardType": "Tipo de tarjeta",
+      "fieldArchived": "Tarjeta archivada",
+      "outside": "Elemento fuera de esta captura",
+      "value": "Valor",
+      "revisionName": "{{date}}, abre la revisión",
+      "identifier": {
+        "azure": "Campo de Azure DevOps",
+        "jira": "Campo de Jira",
+        "github": "Campo de GitHub Project",
+        "spectorque": "Campo de SpecTorque",
+        "unknown": "Identificador del campo",
+        "unknownItem": "Identificador del elemento",
+        "project": "Identificador del proyecto en {{provider}}",
+        "revision": "Revisión de {{provider}}"
+      },
+      "cause": {
+        "unknown": "El proveedor no envió este valor. Vuelve a leer o abre el elemento en el origen.",
+        "unsupported": "Es demasiado largo o su formato no se puede leer. Abre el elemento en el origen para verlo.",
+        "forbidden": "El proveedor no permitió que esta cuenta lo viera. Revisa los permisos de la cuenta.",
+        "format": "No se pudo probar su formato: se conserva como HTML y no se actualiza."
+      },
+      "untitled": "Elemento sin título",
+      "fieldParent": "Elemento principal",
+      "unnamedField": "Campo sin nombre",
+      "card": "Tarjeta",
+      "originProject": "Campo del Project",
+      "outsideNumbered": "Elemento {{number}} fuera de esta captura",
+      "titleUnread": "Título no leído",
+      "unnamedProject": {
+        "azure-devops": "Proyecto de Azure DevOps",
+        "jira-cloud": "Proyecto de Jira",
+        "github-projects": "Proyecto de GitHub"
+      },
+      "relations": {
+        "notRead": "Relaciones no leídas: {{list}}",
+        "inPart": "Relaciones leídas en parte: {{list}}",
+        "both": "Relaciones no leídas: {{list}}; leídas en parte: {{part}}",
+        "dependencies": "dependencias",
+        "parent": "elemento principal",
+        "links": "otros enlaces",
+        "forbidden": "{{name}} (sin permiso)"
+      },
+      "allItems": {
+        "dependencies": {
+          "unknown": "Dependencias no leídas en ningún elemento",
+          "forbidden": "Dependencias no leídas en ningún elemento (sin permiso)"
+        },
+        "parent": {
+          "unknown": "Elemento principal no leído en ningún elemento",
+          "forbidden": "Elemento principal no leído en ningún elemento (sin permiso)"
+        },
+        "links": {
+          "unknown": "Otros enlaces no leídos en ningún elemento",
+          "partial": "Otros enlaces leídos en parte en todos los elementos"
+        }
+      },
+      "relationCause": {
+        "unknown": "La lectura no recibió esta relación. Puede existir en el origen.",
+        "partial": "La lectura solo contiene algunos de estos enlaces. El origen puede tener más."
       }
     }
   },

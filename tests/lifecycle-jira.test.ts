@@ -8,6 +8,7 @@ import type { SourceProfileV1 } from '../src/core/lifecycle-profile.js';
 import { runLifecycleProviderSync } from '../src/node/lifecycle-provider-sync.js';
 import { connectLifecycleUpdates, readLifecycleProvider } from '../src/node/lifecycle-read.js';
 import { jiraFields, jiraItems } from '../src/node/lifecycle-jira.js';
+import { itemReading, relationGaps, summarize } from '../src/web/capture-model.js';
 import { transport } from '../src/node/lifecycle-transport.js';
 import { lifecycleSessions } from '../src/node/lifecycle-session.js';
 
@@ -50,6 +51,31 @@ test('a project without a criteria field is read, and nothing about criteria is 
   // No history either: it only proves a change of the criteria field.
   assert.deepEqual(seen, ['/project/LAB',
     '/issue/LAB-1?fields=project,summary,status,issuetype,updated,parent,issuelinks,description&failFast=true']);
+});
+
+// Links never make an item partial, so what the Workbench says of the links of an item does not explain that it is.
+for (const [name, issuelinks, links] of [
+  ['a link without either issue', [{ type: { name: 'Relates' } }], 'partial'],
+  ['links that cannot be read', 'unreadable', 'unknown'],
+] as const) {
+  test('a Jira issue with ' + name + ' is partial for a cause that nothing names', async () => {
+    const capture = await read(lab({ fields: { issuelinks } }).fetcher);
+    const [item] = capture.items;
+    assert.equal(item.coverage, 'partial');
+    assert.deepEqual(relationGaps(item), [{ relation: 'links', coverage: links }]);
+    assert.equal(itemReading(item), 'extra');
+    assert.equal(summarize(capture).extra, 1);
+  });
+}
+
+test('a Jira issue as it is usually read misses only other links, and nothing else is counted', async () => {
+  const capture = await read(lab().fetcher);
+  const [item] = capture.items;
+  assert.deepEqual([item.coverage, itemReading(item)], ['observed', 'read']);
+  const summary = summarize({ ...capture, items: [item, { ...item, id: '2' }] });
+  assert.deepEqual([summary.extra, summary.relations], [0, [{ relation: 'links', coverage: 'partial' }]]);
+  // What the Workbench says of the read changes; the coverage of the capture does not.
+  assert.deepEqual([capture.coverage, summary.status, summarize(capture).status], ['complete', 'content', 'content']);
 });
 
 test('the description of a capture keeps the ADF with its code, as Jira sent it', async () => {

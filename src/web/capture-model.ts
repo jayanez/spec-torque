@@ -18,16 +18,23 @@ export interface CaptureLimits { paginationLimited: boolean; /** The GitHub toke
  * `format`: all its text was read, and the only thing missing is the proof of the format of some of it.
  * `content`: part of its own text is missing. `hidden`: the provider gave no content. `unread`: nothing was observed.
  */
-export type Reading = 'read' | 'extra' | 'format' | 'content' | 'hidden' | 'unread';
+export type Reading = 'read' | 'extra' | 'relations' | 'format' | 'content' | 'hidden' | 'unread';
 
 /** Dependencies and the proof of a format are not part of the text of an item. */
 const missing = (field: Field, item: Item) => !dependenciesUnread(field) && !formatUnproven(field, item) &&
   (field.coverage === 'unknown' || field.coverage === 'unsupported' || field.coverage === 'forbidden');
 export const missingFields = (item: Item) => item.fields.filter(field => missing(field, item));
 const hasUnprovenFormat = (item: Item) => item.fields.some(field => formatUnproven(field, item));
-/** Nothing else makes the item partial: its parent is known, and every other field was answered. */
-const onlyFormat = (item: Item) => hasUnprovenFormat(item) && item.parent?.coverage !== 'unknown' &&
-  item.fields.every(field => formatUnproven(field, item) || ['observed', 'absent', 'not-applicable'].includes(field.coverage));
+/** What can be said of why an item is partial, when no text of it is missing. `extra`: nothing names the cause. A 1.0 item
+ *  does not record which relations were read, so its dependencies alone never explain it. */
+function partialReading(item: Item): 'format' | 'relations' | 'extra' {
+  const explained = item.fields.every(field => formatUnproven(field, item) || (item.parent && dependenciesUnread(field)) ||
+    ['observed', 'absent', 'not-applicable'].includes(field.coverage));
+  if (!explained) return 'extra';
+  if (hasUnprovenFormat(item)) return 'format';
+  // Links never make an item partial, so a gap of links alone explains nothing.
+  return item.parent && relationGaps(item).some(gap => gap.relation !== 'links') ? 'relations' : 'extra';
+}
 
 export function itemReading(item: Item): Reading {
   const content = item.fields.find(field => field.id === 'content-id')?.coverage;
@@ -37,7 +44,7 @@ export function itemReading(item: Item): Reading {
   if (content === 'unknown') return 'hidden';
   if (missingFields(item).length) return 'content';
   if (item.coverage !== 'partial') return 'read';
-  return onlyFormat(item) ? 'format' : 'extra';
+  return partialReading(item);
 }
 
 export const isCriteria = (id: string) => id === 'Microsoft.VSTS.Common.AcceptanceCriteria' || id.startsWith('customfield_');
@@ -52,6 +59,26 @@ export function blankText(items: Item[]): 'body' | 'criteria' | 'both' {
   const fields = items.flatMap(blankFields);
   if (fields.every(field => field.id === 'body')) return 'body';
   return fields.every(field => isCriteria(field.id)) ? 'criteria' : 'both';
+}
+
+/** Names that SpecTorque gives to what it records: they are not the provider's. */
+const OUR_FIELDS = new Set(['title', 'body', 'state', 'content-id', 'project-item-type', 'project-archived', 'parent-project-item']);
+
+/** Whose name the identifier of a field is, and the identifier. `unknown` when the capture does not say. */
+export function fieldIdentifier(provider: string, id: string): { source: 'azure' | 'jira' | 'github' | 'spectorque' | 'unknown'; value: string } {
+  if (OUR_FIELDS.has(id)) return { source: 'spectorque', value: id };
+  if (provider === 'github-projects' && id.startsWith('project-field:')) return { source: 'github', value: id.slice('project-field:'.length) };
+  if (provider === 'azure-devops' && id.startsWith('Microsoft.')) return { source: 'azure', value: id };
+  if (provider === 'jira-cloud' && id.startsWith('customfield_')) return { source: 'jira', value: id };
+  return { source: 'unknown', value: id };
+}
+
+/** How people call an item that the capture does not hold, when its identifier says it: a number of Azure, a key of Jira,
+ *  or a repository and number of GitHub. Any other identifier is the provider's own. */
+export function outsideName(provider: string, id: string): string | undefined {
+  if (provider === 'azure-devops') return /^\d+$/.test(id) ? '#' + id : undefined;
+  if (provider === 'jira-cloud') return /^[A-Z][A-Z0-9_]*-\d+$/.test(id) ? id : undefined;
+  return /^[^\s/#]+\/[^\s/#]+#\d+$/.test(id) ? id : undefined;
 }
 
 /** A narrower view of the list. Each one names something a person may need to act on. */
@@ -78,6 +105,29 @@ export interface CaptureSummary {
   /** Which text is empty in the items of the `blank` filter. */
   blank: ReturnType<typeof blankText>;
   filters: Record<Filter, number>;
+  /** What of the relations no item has: said in the summary and not in each item. */
+  relations: RelationGap[];
+}
+
+export interface RelationGap { relation: 'dependencies' | 'parent' | 'links'; coverage: 'unknown' | 'forbidden' | 'partial' }
+
+/** The relations of an item that were not read whole. What a 1.0 capture never recorded is not one of them. */
+export function relationGaps(item: Item): RelationGap[] {
+  const dependencies = item.fields.find(dependenciesUnread)?.coverage as 'unknown' | 'forbidden' | undefined;
+  const parent = item.parent?.coverage;
+  const links = item.links?.coverage;
+  return [
+    ...dependencies ? [{ relation: 'dependencies', coverage: dependencies } as const] : [],
+    ...parent === 'unknown' || parent === 'forbidden' ? [{ relation: 'parent', coverage: parent } as const] : [],
+    ...links === 'unknown' || links === 'partial' ? [{ relation: 'links', coverage: links } as const] : [],
+  ];
+}
+export const sameGap = (a: RelationGap) => (b: RelationGap) => a.relation === b.relation && a.coverage === b.coverage;
+/** The gaps that every item has alike: the summary says them once. A single item keeps its own. */
+function sharedRelationGaps(items: Item[]): RelationGap[] {
+  if (items.length < 2) return [];
+  const [first, ...rest] = items.map(relationGaps);
+  return first.filter(gap => rest.every(gaps => gaps.some(sameGap(gap))));
 }
 
 export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'items' | 'coverage' | 'unread'>, limits?: CaptureLimits): CaptureSummary {
@@ -92,9 +142,11 @@ export function summarize({ items, coverage, unread }: Pick<SourceSnapshotV1, 'i
   const leftOut = requested === undefined && Boolean(unread?.some(entry => entry.reason !== 'limit' || !(sizeLimit || cardLimit)));
   const extra = items.filter(item => itemReading(item) === 'extra').length;
   const format = items.filter(hasUnprovenFormat).length;
+  const relationsOnly = items.some(item => itemReading(item) === 'relations');
   const lost = tooBig || overLimit || notReturned || fieldLimited || leftOut || filters.content || filters.hidden || filters.unread;
   return { count: items.length, total, tooBig, overLimit, notReturned, fieldLimited, leftOut, excluded: limits?.excluded, extra, format, blank: blankText(items), filters,
-    status: coverage === 'complete' ? 'complete' : coverage === 'unknown' ? 'none' : lost || !(extra || format) ? 'incomplete' : 'content' };
+    relations: sharedRelationGaps(items),
+    status: coverage === 'complete' ? (items.some(item => (item.parent || item.links) && relationGaps(item).length) ? 'content' : 'complete') : coverage === 'unknown' ? 'none' : lost || !(extra || format || relationsOnly) ? 'incomplete' : 'content' };
 }
 
 export function observed(item: Item, id: string): string | undefined {
@@ -119,13 +171,15 @@ export function jiraProjectKey({ source, items }: Pick<SourceSnapshotV1, 'source
 }
 
 /** What people call an item: its key, or the number of an Azure work item. A card without either has none. */
-export const itemKey = (item: Item) => {
+export const itemKey = (item: Item, provider?: string) => {
+  // A Jira item without its key has only the internal number of the issue, which nobody calls it by.
+  if (!item.key && provider === 'jira-cloud') return undefined;
   const key = item.key ?? item.id;
   return /^\d+$/.test(key) ? '#' + key : item.key;
 };
 
 /** Keys as short as they stay distinct: `#12` in one repository, `repo#12` in several, and whole when two owners share a name. */
-export function shortKeys(items: Item[]): Map<string, string> {
+export function shortKeys(items: Item[], provider?: string): Map<string, string> {
   const repositories = new Set<string>();
   const parsed = items.map(item => {
     const match = item.key ? /^((?:[^/#]+\/)?([^/#]+))(#\d+)$/.exec(item.key) : null;
@@ -134,7 +188,7 @@ export function shortKeys(items: Item[]): Map<string, string> {
   });
   const names = new Set([...repositories].map(name => name.split('/').at(-1)));
   return new Map(parsed.flatMap(({ item, match }) => {
-    const key = itemKey(item);
+    const key = itemKey(item, provider);
     if (!key) return [];
     return [[item.id, !match ? key : repositories.size === 1 ? match[3] : names.size === repositories.size ? match[2] + match[3] : key]];
   }));

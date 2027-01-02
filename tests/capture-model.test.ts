@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blankText, indexItems, isBlank, jiraProjectKey, itemReading, missingFields, readable, searchItems, shortKeys, sortItems, summarize, type Item } from '../src/web/capture-model.js';
+import { blankText, indexItems, isBlank, jiraProjectKey, itemReading, missingFields, readable, relationGaps, searchItems, shortKeys, sortItems, summarize, type Item } from '../src/web/capture-model.js';
 
 const text = (id: string, original: string, format: 'text' | 'markdown' | 'html' | 'adf-json' = 'text') =>
   ({ id, coverage: 'observed' as const, evidence: { format, original, firstLine: 1, revision: { kind: 'provider' as const, value: '1' } } });
@@ -158,4 +158,84 @@ test('a capture that records something unread is not reported as its content bei
   assert.deepEqual([summarize({ coverage: 'partial', items: [card], unread: [] }).status, summarize({ coverage: 'partial', items: [card] }).status], ['content', 'content']);
   const summary = summarize({ coverage: 'partial', items: [card], unread });
   assert.deepEqual([summary.status, summary.leftOut], ['incomplete', true]);
+});
+
+const dependencyStates = ['read', 'unknown', 'forbidden'] as const;
+const parentStates = ['observed', 'absent', 'unknown', 'forbidden'] as const;
+const linkCoverages = ['observed', 'partial', 'unknown'] as const;
+const related = (id: string, dependencies: typeof dependencyStates[number], parent: typeof parentStates[number], links: typeof linkCoverages[number]) => item(id, {
+  fields: [text('title', 'Item ' + id), ...dependencies === 'read' ? [] : [{ id: 'dependencies', coverage: dependencies }]],
+  parent: parent === 'observed' ? { coverage: parent, id: 'p' } : { coverage: parent }, links: { coverage: links, entries: [] },
+});
+const combos = dependencyStates.flatMap(dependencies => parentStates.flatMap(parent => linkCoverages.map(links => ({ dependencies, parent, links }))));
+const said = (entries: ReturnType<typeof relationGaps>) => entries.map(gap => gap.relation + ' ' + gap.coverage).sort();
+
+test('every relation that was not read is said in the item or in the summary, never in neither', () => {
+  for (const one of combos) for (const other of combos) {
+    const items = [related('1', one.dependencies, one.parent, one.links), related('2', other.dependencies, other.parent, other.links)];
+    const shared = said(summarize({ coverage: 'partial', items }).relations);
+    for (const [index, combo] of [one, other].entries()) {
+      const expected = [
+        ...combo.dependencies === 'read' ? [] : ['dependencies ' + combo.dependencies],
+        ...combo.parent === 'unknown' || combo.parent === 'forbidden' ? ['parent ' + combo.parent] : [],
+        ...combo.links === 'observed' ? [] : ['links ' + combo.links],
+      ];
+      assert.deepEqual(said(relationGaps(items[index])), expected.sort());
+      // The summary takes a gap only when both items have it with that coverage.
+      for (const entry of expected) assert.equal(shared.includes(entry), said(relationGaps(items[0])).includes(entry) && said(relationGaps(items[1])).includes(entry));
+    }
+  }
+});
+
+test('the summary takes no relation gap from a single item, and a 1.0 item has no parent or link gap', () => {
+  assert.deepEqual(summarize({ coverage: 'partial', items: [related('1', 'unknown', 'unknown', 'partial')] }).relations, []);
+  assert.deepEqual(relationGaps(item('old', { fields: [{ id: 'dependencies', coverage: 'unknown' }] })), [{ relation: 'dependencies', coverage: 'unknown' }]);
+});
+
+const partialItem = (id: string, over: Partial<Item>) => item(id, { coverage: 'partial', parent: { coverage: 'absent' }, links: { coverage: 'observed', entries: [] }, ...over });
+const linksOnly = partialItem('links', { links: { coverage: 'partial', entries: [] } });
+const parentOnly = partialItem('parent', { parent: { coverage: 'forbidden' } });
+const unnamed = partialItem('unnamed', {});
+
+test('an item that misses only relations, which are named, is not also missing additional data', () => {
+  for (const one of [parentOnly, partialItem('deps', { fields: [text('title', 'T'), { id: 'dependencies', coverage: 'unknown' }] })]) {
+    assert.equal(itemReading(one), 'relations', one.id);
+    const summary = summarize({ coverage: 'partial', items: [one] });
+    assert.deepEqual([summary.extra, summary.status], [0, 'content'], one.id);
+  }
+  // A cause that nothing names keeps the note, and is all that is counted.
+  assert.equal(itemReading(unnamed), 'extra');
+  assert.equal(summarize({ coverage: 'partial', items: [parentOnly, unnamed] }).extra, 1);
+});
+
+test('a gap of links alone never explains a partial item', () => {
+  // Links do not make an item partial, so something that nothing names did.
+  assert.equal(itemReading(linksOnly), 'extra');
+  assert.equal(summarize({ coverage: 'partial', items: [linksOnly] }).extra, 1);
+  assert.equal(itemReading({ ...linksOnly, coverage: 'observed' }), 'read');
+});
+
+test('relations and other data: each keeps what names it', () => {
+  const format = partialItem('format', { parent: { coverage: 'unknown' },
+    fields: [text('title', 'T'), text('body', 'B', 'html'), { id: 'format:body', coverage: 'unknown' }] });
+  assert.equal(itemReading(format), 'format');
+  assert.equal(itemReading({ ...parentOnly, fields: [text('title', 'T'), { id: 'body', coverage: 'unsupported' }] }), 'content');
+});
+
+test('a 1.0 item does not say which relations were read, so its note stays', () => {
+  const old = item('old', { coverage: 'partial', fields: [text('title', 'T'), { id: 'dependencies', coverage: 'unknown' }] });
+  assert.equal(itemReading(old), 'extra');
+  const formatted = { ...old, fields: [...old.fields, text('body', 'B', 'html'), { id: 'format:body', coverage: 'unknown' as const }] };
+  assert.equal(itemReading(formatted), 'extra');
+});
+
+test('a complete capture with a relation that was not read in full is not a full read', () => {
+  const status = (items: Item[]) => summarize({ coverage: 'complete', items }).status;
+  const whole = partialItem('whole', { coverage: 'observed' });
+  assert.equal(status([whole]), 'complete');
+  // One item or many, named in the item or in the summary.
+  assert.equal(status([{ ...linksOnly, coverage: 'observed' }]), 'content');
+  assert.equal(status([whole, { ...linksOnly, coverage: 'observed' }]), 'content');
+  // A 1.0 capture records no parent and no links, and is read as before.
+  assert.equal(status([item('old', { fields: [text('title', 'T'), { id: 'dependencies', coverage: 'unknown' }] })]), 'complete');
 });
