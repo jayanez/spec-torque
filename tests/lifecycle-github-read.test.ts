@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { parseSourceSnapshot, type CaptureLimit } from '../src/core/lifecycle.js';
+import { inspectSourceSnapshot, parseSourceSnapshot, snapshotText, type CaptureLimit } from '../src/core/lifecycle.js';
 import { itemReading } from '../src/web/capture-model.js';
 import { readPersonalGitHubProject } from '../src/node/lifecycle-github-read.js';
 
@@ -213,4 +213,37 @@ test('GitHub filters the open cards, and the capture names that scope and is tol
   assert.equal(queries.length, 2);
   assert.match(queries[0], /all:items\(first:1\)\{totalCount\}/);
   assert.doesNotMatch(queries[1], /is:open|all:items/);
+});
+
+test('the values of Project fields that were dropped are recorded, and a kind that is never read is not one of them', async () => {
+  const value = (id: string, more: object = {}) => ({ __typename: 'ProjectV2ItemFieldTextValue', text: 'x', field: { id, name: id }, ...more });
+  const more = { hasNextPage: true, endCursor: 'next' };
+  const read = async (fieldValues: unknown, next?: () => Response) => {
+    const capture = await readPersonalGitHubProject('fixture', '7', 'en', env, async (_, init) => {
+      if (JSON.parse(String(init?.body)).variables.after) return next!();
+      return Response.json({ data: { user: { login: 'fixture', projectV2: { ...head, items: { totalCount: 1, pageInfo, nodes: [
+        { id: 'PVTI_1', type: 'DRAFT_ISSUE', isArchived: false, fieldValues, content: { id: 'DI_1', title: 'Draft', __typename: 'DraftIssue', body: 'Text', updatedAt: time } }] } } } } });
+    }, () => {});
+    return { capture, marks: capture.items[0].fields.filter(field => field.id === 'project-fields') };
+  };
+  const page = (data: object) => () => Response.json({ data: { node: data } });
+  const mark = [{ id: 'project-fields', coverage: 'unknown' }];
+  for (const [name, fieldValues, next] of [
+    ['null values', null], ['a null value', { nodes: [null], pageInfo }], ['a value without its field', { nodes: [value('a', { field: undefined })], pageInfo }],
+    ['a repeated field', { nodes: [value('a'), value('a')], pageInfo }], ['a cursor that is missing', { nodes: [], pageInfo: { hasNextPage: true, endCursor: null } }],
+    ['a failed page', { nodes: [value('a')], pageInfo: more }, () => new Response(null, { status: 500 })],
+    ['an invalid page', { nodes: [value('a')], pageInfo: more }, page({ id: 'PVTI_1', fieldValues: null })],
+    ['a repeated cursor', { nodes: [], pageInfo: more }, page({ id: 'PVTI_1', fieldValues: { nodes: [], pageInfo: more } })],
+  ] as [string, unknown, (() => Response)?][]) {
+    const { capture, marks } = await read(fieldValues, next);
+    assert.deepEqual([marks, capture.items[0].coverage, capture.coverage], [mark, 'partial', 'partial'], name);
+  }
+  const whole = await read({ nodes: [value('a')], pageInfo: more }, page({ id: 'PVTI_1', fieldValues: { nodes: [value('b')], pageInfo } }));
+  assert.deepEqual([whole.marks, whole.capture.coverage], [[], 'complete']);
+  // Labels arrive without a value: the card is partial as before, and nothing was dropped.
+  const labels = await read({ nodes: [{ __typename: 'ProjectV2ItemFieldLabelValue' }], pageInfo });
+  assert.deepEqual([labels.marks, labels.capture.coverage], [[], 'partial']);
+  const text = (language: 'en' | 'es') => read(null).then(({ capture }) => snapshotText(inspectSourceSnapshot(capture, 'PVTI_1'), language));
+  assert.match(await text('en'), /Some of its Project fields were not read\./);
+  assert.match(await text('es'), /Algunos de sus campos del Project no se han leído\./);
 });

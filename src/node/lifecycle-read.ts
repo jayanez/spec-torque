@@ -44,11 +44,14 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
   const { projectId, items, leftOut } = request.provider === 'azure-devops' ? await readAzure(request, get, expectedAzureActor, azureProcess) : await readJira(request, get);
   const origin = request.provider === 'azure-devops' ? azureOrigin(request.tenant) : jiraOrigin(request.tenant);
   const all = [...items.values()];
+  // The parents and keys of what was not read never leave an item out: without them those parents are unknown.
+  let withParents = true;
   const snapshot = (entries: LifecycleItemV1[]): SourceSnapshotV1 => {
     const read = new Set(entries.map(entry => entry.id));
     // What was read and does not fit is left out by the size limit. An ID that was captured is never named as left out.
-    const unread = groupUnread([...leftOut.filter(row => !items.has(row.id!)),
-      ...all.filter(entry => !read.has(entry.id)).map(entry => ({ reason: 'limit' as const, id: entry.id }))]);
+    const rows = [...leftOut.filter(row => !items.has(row.id!)),
+      ...all.filter(entry => !read.has(entry.id)).map(({ id, parent }) => ({ reason: 'limit' as const, id, parent }))];
+    const unread = groupUnread(withParents ? rows : rows.map(row => ({ ...row, parent: undefined, key: undefined })));
     const milestones = unreadMilestones();
     const complete = !unread.length && entries.length === request.ids.length && entries.every(entry =>
       entry.coverage === 'observed' && entry.dependencies.every(id => read.has(id)));
@@ -63,11 +66,17 @@ async function captureProvider(request: LifecycleReadRequest, env: NodeJS.Proces
   };
   let kept = fittingItems(all, snapshot(all));
   if (kept < all.length) {
+    withParents = false;
+    kept = fittingItems(all, snapshot(all));
+  }
+  if (kept < all.length) {
     // Without a caller to tell, as in a write, a capture that does not fit is refused instead of cut.
     if (!onLimit) throw new LifecycleSnapshotError('capture-too-large');
     // Measured again with every item named as cut, so that the names that are added also fit.
     kept = fittingItems(all, snapshot([]));
     onLimit({ kind: 'size', kept, total: all.length });
+    withParents = true;
+    withParents = fittingItems(all.slice(0, kept), snapshot(all.slice(0, kept))) === kept;
   }
   return parseSourceSnapshot(snapshotJson(snapshot(all.slice(0, kept).sort((a, b) => a.id.localeCompare(b.id, 'en')))));
 }

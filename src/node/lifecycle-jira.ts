@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { itemKind, offeredTypes } from '../core/lifecycle-kinds.js';
 import { typesFor } from '../core/lifecycle-profile.js';
-import type { LifecycleItemV1, SourceEvidenceV1 } from '../core/lifecycle.js';
+import { DEPENDENCIES_FIELD, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import {
   LifecycleWaitError,
   DESCRIPTION, field, fieldsObject, itemCoverage, itemType, label, linkList, list, listLimit, numericId, projectGuid, unknownLinks,
@@ -99,17 +99,20 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
     if (!row.success) throw new Error('Invalid Jira issue response.');
     const { id, key, fields: values } = row.data;
     const projectRef = linkedIssue.safeParse(values.project);
-    if (!projectRef.success || projectRef.data.id !== project.data.id) { leftOut.push({ reason: 'outside-scope', id: requested }); continue; }
+    const issueType = jiraType.safeParse(values.issuetype);
+    const parent = jiraParent(values.parent, issueType.data?.subtask ?? true);
+    // By its ID, as the items are and as Jira names a parent, whether it was asked for by ID or by key.
+    const leave = (reason: LeftOut['reason'], type?: LeftOut['type']) => leftOut.push({ reason, id, key, ...(type ? { type } : {}), parent });
+    if (!projectRef.success || projectRef.data.id !== project.data.id) { leave('outside-scope'); continue; }
     if ((numericId.safeParse(requested).success ? id : key) !== requested || items.has(id)) {
       throw new Error('Unexpected Jira issue identity. Read renamed issues by stable ID.');
     }
     const updated = z.string().min(1).max(64).safeParse(values.updated);
     if (!updated.success) throw new Error('Missing Jira update timestamp.');
-    const issueType = jiraType.safeParse(values.issuetype);
     const type = issueType.success ? itemType(issueType.data.name, issueType.data.id) : undefined;
     const kind = issueType.success ? itemKind(type, { provider: 'jira-cloud', ...issueType.data }, types) : undefined;
     if (!issueType.success || !type || !kind) {
-      leftOut.push({ reason: 'type-not-mapped', id: requested, ...(type ? { type } : {}) });
+      leave('type-not-mapped', type);
       continue;
     }
     const status = z.object({ name: z.string(), statusCategory: z.object({ key: z.string() }).optional().catch(undefined) })
@@ -147,7 +150,8 @@ export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
       if (link.type.name === 'Blocks' && link.inwardIssue) dependencies.add(link.inwardIssue.id);
     }
     const dependenciesKnown = links.success && links.data.every(link => Boolean(link.inwardIssue || link.outwardIssue));
-    const parent = jiraParent(values.parent, issueType.data.subtask);
+    // Recorded as the Azure reader does: the coverage of the item alone does not say which data is missing.
+    if (!dependenciesKnown) observed.push({ id: DEPENDENCIES_FIELD, coverage: 'unknown' });
     items.set(id, { id, key, kind, fields: observed, coverage: itemCoverage(observed, dependenciesKnown && parent.coverage !== 'unknown'),
       dependencies: [...dependencies], type, parent,
       links: links.success ? jiraItemLinks(links.data) : unknownLinks(),

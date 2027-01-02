@@ -2,9 +2,9 @@
 // one group, which practices look for the form of a file, and the private report.
 import { label, render, t, type MessageKey } from './i18n.js';
 import { evidenceOrigin, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
-import { snapshotJson, visibleControls } from './lifecycle.js';
+import { PROJECT_FIELDS_FIELD, snapshotJson, visibleControls } from './lifecycle.js';
 import type { ProjectedDocument } from './lifecycle-projection.js';
-import { DESCRIPTION } from './lifecycle-provider.js';
+import { DESCRIPTION, REPRO_STEPS } from './lifecycle-provider.js';
 import { notEvaluatedList } from './lifecycle-review.js';
 import { presentation } from './presentation.js';
 import { reportParts, reportText } from './report.js';
@@ -45,7 +45,8 @@ const ineligibleKeys = {
 
 /** What people call an item: its key, or its ID. */
 const namesOf = (result: LifecycleAssessment) =>
-  new Map([...result.documents.map(document => document.display), ...result.named].map(({ itemId, key }) => [itemId, key ?? itemId]));
+  new Map([...result.unreadKeys.map(({ id, key }) => [id, key] as const),
+    ...[...result.documents.map(document => document.display), ...result.named].map(({ itemId, key }) => [itemId, key ?? itemId] as const)]);
 
 /**
  * Why a result has no total or an unknown practice, and what moves neither: what was left out, and the fields read as HTML
@@ -58,6 +59,8 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
   const name = (id: string) => show(names.get(id) ?? id);
   const criteria = new Set(result.documents.flatMap(document => document.fields.filter(field => field.role === 'criteria').map(field => field.fieldId)));
   const fieldName = (id: string) => id === DESCRIPTION ? t(language, 'lifecycle.assessment.unread.description')
+    : id === REPRO_STEPS ? t(language, 'lifecycle.assessment.unread.reproSteps')
+    : id === PROJECT_FIELDS_FIELD ? t(language, 'lifecycle.assessment.unread.projectFields')
     : criteria.has(id) ? t(language, 'lifecycle.assessment.unread.criteria') : t(language, 'lifecycle.assessment.unread.other', { field: show(id) });
   const sentence = ({ reason, itemIds, fieldId, path, count, type, parentOf }: UnreadText): string => {
     if (reason === 'not-recorded') return t(language, 'lifecycle.assessment.unread.notRecorded');

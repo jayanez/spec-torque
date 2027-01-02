@@ -38,6 +38,8 @@
         "mapOrChoose": "Map the type in the `types` of a source profile and capture again, or choose the items of this feature by hand.",
         "choose": "Choose the items of this feature by hand.",
         "description": "Description",
+        "reproSteps": "Repro steps",
+        "projectFields": "Project fields",
         "criteria": "Acceptance criteria",
         "other": "Field {{field}}",
         "partial": "read in part",
@@ -56,7 +58,8 @@
       "withheld_other": "{{count}} findings of {{practice}} are not shown: text that was not read could contradict them."
     },
     "reconcile": {
-      "forbidden": "No access: a capture records no permission to read it. Restore access and capture again."
+      "forbidden": "No access: a capture records no permission to read it. Restore access and capture again.",
+      "readOnly": "This field is only read: a plan never changes it. Edit it in the provider. The other fields are planned as usual."
     },
     "meaning": {
       "heading_one": "This batch removes or changes an obligation, quantity, prohibition, identifier or whole sentence in {{count}} place. Nothing has been written.",
@@ -286,6 +289,7 @@
     "hybrid": "Hybrid snapshot",
     "dependency": "  Dependency {{id}}",
     "dependencies-unread": "Its dependencies were not read.",
+    "project-fields-unread": "Some of its Project fields were not read.",
     "format-unproven": "The format of {{field}} could not be proven: it is kept as HTML and is not updated.",
     "heading": "Inspect a Lifecycle snapshot",
     "localImport": "The selected file is read in this browser session.",

@@ -2,6 +2,7 @@ import { analyze, type NotEvaluated } from './analyze.js';
 import { t } from './i18n.js';
 import { LifecycleSnapshotError, snapshotJson, sourceExcerpt, type SourceEvidenceV1, type SourceSnapshotV1 } from './lifecycle.js';
 import { requireMatchingSource, type SourceProfileV1 } from './lifecycle-profile.js';
+import { mappingsOf } from './lifecycle-projection.js';
 import { lifecycleTextBlocks, type SourceBlock } from './lifecycle-text.js';
 import { presentation } from './presentation.js';
 import type { Artifact, Finding, Language } from './types.js';
@@ -59,8 +60,8 @@ export async function reviewLifecycleItem(snapshot: SourceSnapshotV1, profile: S
   const citations = new Map<string, { fieldId: string; evidence: SourceEvidenceV1; block: SourceBlock }>();
   const coverage: LifecycleReviewV1['coverage'] = [];
   const observed = new Map(item.fields.map(field => [field.id, field]));
-  for (const mapping of profile.fields) {
-    if (mapping.itemKind !== item.kind || (mapping.role !== 'requirement' && mapping.role !== 'criteria')) continue;
+  for (const mapping of mappingsOf(snapshot.source.provider, profile, item)) {
+    if (mapping.role !== 'requirement' && mapping.role !== 'criteria') continue;
     const field = observed.get(mapping.fieldId);
     if (field?.coverage !== 'observed') {
       coverage.push({ fieldId: mapping.fieldId, state: field?.coverage ?? 'unknown' });

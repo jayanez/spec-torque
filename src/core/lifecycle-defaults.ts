@@ -37,8 +37,9 @@ export function defaultProfile(snapshot: SourceSnapshotV1): SourceProfileV1 {
 /**
  * The features of a capture, in its order: each one is the nearest specification above its items, and an item with none
  * above is its own. What was not read stays in: a parent that the capture names and does not hold is the feature of its
- * children, a child that only its parent names is a member, and an item whose place is not known goes in `unplaced` of every
- * feature whose children are not all known, in one list that they share. A pull request or an archived card is in none.
+ * children, a child that only its parent names is a member, one whose parent the capture records goes where its parent is,
+ * and an item whose place is not known goes in `unplaced` of every feature whose children are not all known, in one list
+ * that they share. A pull request or an archived card is in none.
  */
 export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
   const { provider } = snapshot.source;
@@ -53,20 +54,27 @@ export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
     if (parent.coverage === 'observed') above.set(item.id, parent.id);
   }
   const named = [...above.keys()];
+  // What was not read has a place too where the provider said it. One of another scope only joins what is below it.
+  const alone = new Set<string>();
+  for (const entry of unreadOf(snapshot) ?? []) for (const parent of entry.parents ?? []) for (const id of parent.itemIds) {
+    if (parent.coverage === 'observed') above.set(id, parent.id); else if (!above.has(id)) alone.add(id);
+  }
 
+  // Kept for every item on the way up, so that a long chain is walked once. Undefined: nothing above can be a feature.
+  const tops = new Map<string, string | undefined>();
   const featureOf = (id: string) => {
-    const path = new Set<string>();
-    let top = id;
+    const path: string[] = [], seen = new Map<string, number>();
+    let top: string | undefined;
     for (let at: string | undefined = id; at !== undefined; at = above.get(at)) {
-      if (path.has(at)) {
-        const visited = [...path];
-        return visited.slice(visited.indexOf(at)).filter(member => !ineligible.has(member)).sort(byCodePoint)[0] ?? top;
-      }
-      path.add(at);
-      if (read.get(at)?.kind === 'specification') return at;
-      if (!ineligible.has(at)) top = at;
+      if (tops.has(at)) { top = tops.get(at); break; }
+      const start = seen.get(at);
+      if (start !== undefined) { top = path.slice(start).filter(member => !ineligible.has(member)).sort(byCodePoint)[0]; break; }
+      seen.set(at, path.length);
+      path.push(at);
+      if (read.get(at)?.kind === 'specification') { top = at; break; }
     }
-    return top;
+    for (const member of path.reverse()) tops.set(member, top ??= ineligible.has(member) ? undefined : member);
+    return top ?? id;
   };
   const features = new Map<string, Set<string>>();
   for (const id of read.keys()) {
@@ -76,9 +84,19 @@ export function defaultFeatures(snapshot: SourceSnapshotV1): FeatureChoice[] {
   }
 
   const unplaced: string[] = [];
-  const missed = [...undisclosed, ...(unreadOf(snapshot) ?? []).filter(entry => entry.reason !== 'outside-scope').flatMap(entry => entry.itemIds)];
+  const left = unreadOf(snapshot) ?? [];
+  const missed = new Set([...undisclosed, ...left.filter(entry => entry.reason !== 'outside-scope').flatMap(entry => entry.itemIds)]);
+  // One of another scope is in no feature, and what is under it may be: nobody knows what is above it either.
+  const notRead = new Set([...missed, ...left.flatMap(entry => entry.itemIds)]);
+  /** The item that a chain ends at was left out as well, and nobody knows what is above it. */
+  const endsUnknown = (top: string) => {
+    const parent = above.get(top);
+    return notRead.has(top) && (parent === undefined ? !alone.has(top) : !ineligible.has(parent));
+  };
   for (const id of new Set([...named.filter(target => !read.has(target) && !ineligible.has(target)), ...missed])) {
-    if (above.has(id)) features.get(featureOf(id))?.add(id); else unplaced.push(id);
+    if (alone.has(id)) continue;
+    const top = featureOf(id), feature = above.has(id) ? features.get(top) : undefined;
+    if (feature) feature.add(id); else if (!above.has(id) || endsUnknown(top)) unplaced.push(id);
   }
   const childrenKnown = (id: string) => { const item = read.get(id); return item !== undefined && linksOf(item).coverage === 'observed'; };
   return [...features].map(([id, members]) => {
