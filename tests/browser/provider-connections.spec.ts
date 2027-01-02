@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { booking } from '../assessment-captures.js';
 import type { SourceSnapshotV1 } from '../../src/core/lifecycle.js';
 import { belowFooter, noOverflow, tabTo, test } from './workspace-fixture.js';
 
@@ -1488,6 +1489,18 @@ test('the explanation of a capture stays on the line of its count, whatever the 
   }
   // On one line, the control does not make the fact taller than its text.
   expect((await fact.boundingBox())!.height).toBeLessThanOrEqual(18);
+});
+
+test('in a live session, a type that was not read is completed by choosing how to read it', async ({ page, workspace: { url } }) => {
+  const { snapshot, spec } = booking('github-projects', { more: { unread: [{ reason: 'type-not-mapped', type: { name: 'Risk' }, itemIds: ['PVTI_a99'], count: 1 }] } });
+  snapshot.items[0].links = { coverage: 'observed', entries: [...snapshot.items[0].links!.entries, { kind: 'child', name: 'child', target: 'PVTI_a99' }] };
+  await lifecycle(page, 'github-projects', ({ path }) => path === 'read' ? { json: { connectionId, paginationLimited: false, snapshot } } : undefined);
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  await page.getByRole('tab', { name: 'Assessment' }).click();
+  await page.getByLabel('Feature', { exact: true }).selectOption(spec);
+  await page.getByRole('button', { name: 'Assess', exact: true }).click();
+  await expect(page.locator('.assess-gaps').first()).toContainText('Choose how to read this type, and read the items again.');
 });
 
 test('the source card of a capture shows scope, coverage and session, and refreshes without another connection', async ({ page, workspace: { url } }) => {

@@ -96,10 +96,10 @@ export function App() {
   // A message key, so the announced status follows a later language change.
   const [status, setStatus] = useState<MessageKey>();
   const [undo, setUndo] = useState<{ set: ArtifactSet; diskUndo?: { id: string; path: string } }[]>([]);
-  /** The documents of the open repository, which a plan of a capture can name. */
-  const repositoryFiles = useMemo(() => new Map((disk ? set.artifacts : []).map(artifact => [artifact.path, artifact.content])), [disk, set]);
   const [feature, setFeature] = useState<string | null>(null);
   const [saved, setSaved] = useState<ArtifactSet | undefined>(set);
+  /** The documents of the open repository, which a plan of a capture can name. As saved, which is what the CLI reads. */
+  const repositoryFiles = useMemo(() => new Map((disk ? saved?.artifacts ?? [] : []).map(artifact => [artifact.path, artifact.content])), [disk, saved]);
   const [builderDirty, setBuilderDirty] = useState(false);
   const [pasteDirty, setPasteDirty] = useState(false);
   const [proposalDirty, setProposalDirty] = useState(false);

@@ -400,11 +400,6 @@ export function SnapshotEvidence({ assessment, files, repositoryOpen, snapshot, 
   const listShown = !narrow || (!assessing && !detail);
   const detailShown = !narrow || detail || assessing;
   const setTab = (next: CaptureTab) => setAssessment(now => ({ ...now, tab: next }));
-  const labelOf = useMemo(() => (id: string) => {
-    const name = names.get(id) ?? unreadKeys.get(id) ?? t(language, 'lifecycle.reading.outside');
-    const key = keys.get(id);
-    return key && key !== name ? `${key} ${name}` : name;
-  }, [names, keys, unreadKeys, language]);
 
   // Said here too: this view, not Sources, is where a person spends the session.
   const [soon, setSoon] = useState(false);
@@ -501,7 +496,7 @@ export function SnapshotEvidence({ assessment, files, repositoryOpen, snapshot, 
         selected={item?.id} follow={!narrow} onSelect={show} onOpen={open} onSummary={() => narrow ? open() : show()}/>
     </div></aside>}
     {assessing && <AssessmentPanel snapshot={snapshot} language={language} session={assessment} files={files} repositoryOpen={repositoryOpen}
-      labels={{ items, label: labelOf }} headingRef={heading}/>}
+      choosable={Boolean(live && expiresAt)} headingRef={heading}/>}
     {detailShown && !assessing && <main className="analysis"><div id="capture-panel-evidence" role="tabpanel" aria-labelledby="capture-tab-evidence">
       {narrow && <nav className="capture-steps" aria-label={t(language, 'lifecycle.reading.browse')}>
         <button type="button" onClick={toList}><span aria-hidden="true">‹ </span>{t(language, 'lifecycle.reading.list')}</button>

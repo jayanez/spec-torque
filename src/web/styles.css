@@ -492,6 +492,8 @@
 .assess-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem }
 .assess-actions .quiet-action { margin-block: 0; margin-inline-end: 0 }
 .assess-actions button.quiet-action { margin-inline-start: 0 }
+/* While it assesses, the button keeps the focus and looks disabled. */
+.assess-actions button[aria-disabled=true] { cursor: default; opacity: .5 }
 .file-action { cursor: pointer; margin-inline-start: auto }
 .file-action:focus-within { outline: 3px solid var(--accent); outline-offset: 3px }
 .assess-empty { margin: 1.2rem 0; color: var(--muted) }

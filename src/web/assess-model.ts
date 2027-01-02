@@ -3,8 +3,11 @@
 import { assessLifecycle, evidenceOrigin, type LifecycleAssessment } from '../core/lifecycle-assessment.js';
 import { assessmentChoices, defaultFeatures, defaultProfile, type LeftOut } from '../core/lifecycle-defaults.js';
 import type { SourceProfileV1 } from '../core/lifecycle-profile.js';
-import type { SourceSnapshotV1 } from '../core/lifecycle.js';
-import { readable } from './capture-model.js';
+import { visibleControls, type SourceSnapshotV1 } from '../core/lifecycle.js';
+import { t } from '../core/i18n.js';
+import type { Language } from '../core/types.js';
+import { itemNames } from './CaptureItems.js';
+import { outsideName, readable, shortKeys, sortItems, treeOrder, type Item } from './capture-model.js';
 
 type ProfileFeature = NonNullable<SourceProfileV1['features']>[number];
 export type PlanChoice = NonNullable<ProfileFeature['plan']>;
@@ -22,7 +25,7 @@ export function composeProfile(snapshot: SourceSnapshotV1, opened: SourceProfile
   const changed = Object.entries(edits).filter(([, edit]) => edit.items !== undefined || edit.plan !== undefined);
   if (!changed.length) return opened;
   const base = opened ?? defaultProfile(snapshot);
-  const features: ProfileFeature[] = (base.features ?? defaultFeatures(snapshot).map(({ id }) => ({ id }))).map(entry => ({ ...entry }));
+  const features: ProfileFeature[] = (base.features?.length ? base.features : defaultFeatures(snapshot).map(({ id }) => ({ id }))).map(entry => ({ ...entry }));
   for (const [id, { items, plan }] of changed) {
     let entry = features.find(candidate => candidate.id === id);
     if (!entry) features.push(entry = { id });
@@ -30,6 +33,35 @@ export function composeProfile(snapshot: SourceSnapshotV1, opened: SourceProfile
     if (plan === null) delete entry.plan; else if (plan) entry.plan = plan;
   }
   return { ...base, schemaVersion: '1.1', features };
+}
+
+/**
+ * The items of a feature after one is ticked or unticked. `members` are those chosen now, the head first, and `usual` the
+ * default ones. One that was not read stays: without it an incomplete feature could get a total. Null goes back to the
+ * default items, unless the opened profile writes those of this feature (`written`).
+ */
+export function toggledItems(members: readonly string[], id: string, on: boolean, usual: readonly string[], written: boolean): string[] | null {
+  const [head, ...others] = members;
+  const chosen = others.filter(member => member !== id);
+  if (on) chosen.push(id);
+  const same = !written && chosen.length === usual.length && usual.every(member => chosen.includes(member));
+  return same ? null : [head, ...chosen];
+}
+
+/** What a person calls each item of a capture, as its list does, in the order of the list. */
+export interface ItemLabels { items: Item[]; label: (id: string) => string }
+export function captureLabels(language: Language, snapshot: SourceSnapshotV1): ItemLabels {
+  const { provider } = snapshot.source;
+  const items = treeOrder(sortItems(snapshot.items), snapshot.unread).map(row => row.item);
+  const names = itemNames(language, items, provider);
+  const keys = shortKeys(snapshot.items, provider);
+  const unreadKeys = new Map(snapshot.unread?.flatMap(entry => entry.keys ?? []).map(({ id, key }) => [id, key]));
+  return { items, label: id => {
+    const name = names.get(id) ?? unreadKeys.get(id) ?? outsideName(provider, id) ??
+      `${t(language, 'lifecycle.reading.outside')} (ID ${id})`;
+    const key = keys.get(id);
+    return visibleControls(key && key !== name ? `${key} ${name}` : name);
+  } };
 }
 
 /** The features to choose from: those of the profile first, then the other default ones. */
@@ -51,9 +83,8 @@ export function choiceSignature(snapshot: SourceSnapshotV1, profile: SourceProfi
   return JSON.stringify([read.fields, read.bindings, entry, entry.plan?.from === 'repository' ? files.get(entry.plan.path) ?? null : null]);
 }
 
-/** Whether two captures are one: the same read of the same revision. */
-export const sameCapture = (a: SourceSnapshotV1, b: SourceSnapshotV1) =>
-  a === b || (a.capturedAt === b.capturedAt && a.revision.value === b.revision.value);
+/** Whether two captures are one: the same content, whatever time and revision they say. */
+export const sameCapture = (a: SourceSnapshotV1, b: SourceSnapshotV1) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 export interface Run { snapshot: SourceSnapshotV1; signature: string; result: LifecycleAssessment; leftOut: LeftOut }
 export async function runAssessment(snapshot: SourceSnapshotV1, profile: SourceProfileV1 | undefined, feature: string, files: Files): Promise<Run> {
@@ -79,14 +110,24 @@ export interface Passage {
 const at = (value: unknown, pointer: string) => pointer.split('/').slice(1)
   .reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key.replaceAll('~1', '/').replaceAll('~0', '~')], value);
 
+/**
+ * Where a cited line comes from: a repository plan, a field of the capture, or only the item whose document holds a line
+ * added for reading. It does not read the value of the field.
+ */
+export function placeOf(snapshot: SourceSnapshotV1, result: LifecycleAssessment, { path, line }: { path: string; line: number }) {
+  if (result.repositoryPlan?.path === path) return { file: { path, line } };
+  const origin = evidenceOrigin(result, { path, line });
+  const field = origin && snapshot.items.find(item => item.id === origin.itemId)?.fields.find(candidate => candidate.id === origin.fieldId);
+  return origin && field?.coverage === 'observed' ? { origin, field } : { itemId: result.documents.find(candidate => candidate.path === path)?.itemId };
+}
+
 export function passageOf(snapshot: SourceSnapshotV1, result: LifecycleAssessment, { path, line }: { path: string; line: number }): Passage {
   const document = result.documents.find(candidate => candidate.path === path);
   const plan = result.repositoryPlan?.path === path ? result.repositoryPlan : undefined;
   const text = (document?.content ?? plan?.content ?? '').split('\n')[line - 1] ?? '';
-  if (plan) return { line: text, file: { path, line } };
-  const origin = evidenceOrigin(result, { path, line });
-  const field = origin && snapshot.items.find(item => item.id === origin.itemId)?.fields.find(candidate => candidate.id === origin.fieldId);
-  if (!origin || field?.coverage !== 'observed') return { line: text, itemId: document?.itemId };
+  const { file, origin, field, itemId } = placeOf(snapshot, result, { path, line });
+  if (file) return { line: text, file };
+  if (!origin || field.coverage !== 'observed') return { line: text, itemId };
   const { original, format, firstLine } = field.evidence;
   let shown = original.split('\n').slice(origin.firstLine - firstLine, origin.lastLine - firstLine + 1).join('\n');
   let received: string | undefined;
