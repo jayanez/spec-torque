@@ -3,10 +3,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { itemKind } from '../core/lifecycle-kinds.js';
 import { typesFor } from '../core/lifecycle-profile.js';
-import { DEPENDENCIES_FIELD, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
+import { LifecycleChoiceError } from '../core/lifecycle-defaults.js';
+import { DEPENDENCIES_FIELD, snapshotJson, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import {
   LifecycleWaitError,
-  DESCRIPTION, field, fieldsObject, itemCoverage, itemType, label, linkList, list, listLimit, numericId, projectGuid, unknownLinks,
+  DESCRIPTION, field, fieldsObject, itemCoverage, itemType, label, linkList, list, listLimit, numericId, projectGuid, webLabel, unknownLinks,
   type Account, type CommonRead, type Discovery, type LeftOut, type LifecycleLink, type ProviderFieldUpdate, type ProviderRequest,
   type ProviderUpdates, type UpdateSession,
 } from '../core/lifecycle-provider.js';
@@ -84,11 +85,17 @@ const jiraHistory = z.object({ startAt: z.literal(0), total: z.number().int().mi
     new Set(page.values.map(entry => entry.id)).size === page.values.length &&
     page.values.every(entry => Number.isFinite(Date.parse(entry.created))));
 
+/** The project of a selection. Undefined when the provider does not give it: it does not exist or is not visible. */
+export async function jiraProject(get: ProviderRequest, base: string, project: string) {
+  return z.object({ id: numericId }).safeParse(await get(base + '/rest/api/3/project/' + encodeURIComponent(project))).data;
+}
+
 export async function readJira(request: JiraReadRequest, get: ProviderRequest) {
-  const base = (request.apiBase ?? jiraOrigin(request.tenant)) + '/rest/api/3';
-  const project = z.object({ id: numericId }).safeParse(
-    await get(base + '/project/' + encodeURIComponent(request.project)));
-  if (!project.success) throw new Error('Could not resolve the selected Jira project.');
+  const site = request.apiBase ?? jiraOrigin(request.tenant);
+  const base = site + '/rest/api/3';
+  const found = await jiraProject(get, site, request.project);
+  if (!found) throw new Error('Could not resolve the selected Jira project.');
+  const project = { data: found };
   const types = typesFor(request.profile, { provider: 'jira-cloud', origin: jiraOrigin(request.tenant), projectId: project.data.id });
   const { criteriaField } = request;
   const fields = ['project', 'summary', 'status', 'issuetype', 'updated', 'parent', 'issuelinks', 'description',
@@ -179,18 +186,28 @@ export async function jiraIdentity(get: ProviderRequest, base: string) {
  */
 export async function jiraAccess(tenant: string, scoped: boolean, authorization: string, fetcher: typeof fetch) {
   const get = transport(authorization, fetcher);
-  const site = jiraOrigin(tenant);
-  let base = site;
-  if (scoped) {
-    const info = await send(fetcher, site + '/_edge/tenant_info', { headers: { Accept: 'application/json' } });
-    if (!info.ok) {
-      await info.body?.cancel();
-      throw new Error('Could not resolve the Jira site.');
-    }
-    const { cloudId } = z.object({ cloudId: projectGuid }).parse(await boundedJson(info, 10_000));
-    base = 'https://api.atlassian.com/ex/jira/' + cloudId.toLowerCase();
-  }
+  const base = await jiraApiBase(tenant, scoped, fetcher);
   return { account: await jiraAccount(get, base), base, get };
+}
+
+/** Where the token goes: the site, or for a token with scopes the Atlassian gateway of that site. Sends no credential. */
+export async function jiraApiBase(tenant: string, scoped: boolean, fetcher: typeof fetch) {
+  // The tenant is part of the host that is asked.
+  if (!webLabel.safeParse(tenant).success) throw new Error('Invalid Lifecycle tenant, project or item IDs.');
+  const site = jiraOrigin(tenant);
+  if (!scoped) return site;
+  const info = await send(fetcher, site + '/_edge/tenant_info', { headers: { Accept: 'application/json' } });
+  // A 404 is a site that does not exist, said as an answer without a cloud ID is. Any other refusal stays as it was.
+  let answer: unknown;
+  if (!info.ok) {
+    await info.body?.cancel();
+    if (info.status !== 404) throw new Error('Could not resolve the Jira site.');
+  } else {
+    answer = await boundedJson(info, 10_000).catch(error => { if (!(error instanceof SyntaxError)) throw error; });
+  }
+  const cloudId = z.object({ cloudId: projectGuid }).safeParse(answer).data?.cloudId;
+  if (!cloudId) throw new LifecycleChoiceError('lifecycle.connection.noCloudId', { tenant: snapshotJson(tenant) });
+  return 'https://api.atlassian.com/ex/jira/' + cloudId.toLowerCase();
 }
 
 export async function jiraAccount(get: ProviderRequest, base: string): Promise<Account> {

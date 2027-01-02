@@ -123,14 +123,21 @@ export const azureItemId = (id: string) => numericId.safeParse(id).success && Nu
 export const azureOrigin = (tenant: string) => 'https://' + tenant + '.visualstudio.com';
 export const azureBase = (tenant: string) => 'https://dev.azure.com/' + tenant;
 
+/** The project of a selection. Undefined when the provider does not give it: it does not exist or is not visible. */
+export async function azureProject(get: ProviderRequest, tenant: string, project: string) {
+  return z.object({ id: projectGuid, name: z.string() }).safeParse(
+    await get(azureBase(tenant) + '/_apis/projects/' + encodeURIComponent(project) + '?api-version=7.1')).data;
+}
+
+/** An area is the project itself or one below it. A query for another one would not be about the selected project. */
+export const azureAreaInProject = (area: string, name: string) => area === name || area.startsWith(name + '\\');
+
 export async function readAzure(request: AzureReadRequest, get: ProviderRequest, expectedActor?: string, known: AzureProcess = {}) {
   const org = azureBase(request.tenant);
-  const project = z.object({ id: projectGuid, name: z.string() }).safeParse(
-    await get(org + '/_apis/projects/' + encodeURIComponent(request.project) + '?api-version=7.1'));
-  if (!project.success) throw new Error('Could not resolve the selected Azure project.');
-  if (request.area !== project.data.name && !request.area.startsWith(project.data.name + '\\')) {
-    throw new Error('Select an exact area within the Azure project.');
-  }
+  const found = await azureProject(get, request.tenant, request.project);
+  if (!found) throw new Error('Could not resolve the selected Azure project.');
+  const project = { data: found };
+  if (!azureAreaInProject(request.area, found.name)) throw new Error('Select an exact area within the Azure project.');
   const types = typesFor(request.profile, { provider: 'azure-devops', origin: azureOrigin(request.tenant), projectId: project.data.id });
   /** Without the levels no type can be told from another, so a read that needs them and does not get them stops. */
   const levelOf = async (type: string) => {
@@ -366,7 +373,8 @@ export async function azureItems(get: ProviderRequest, tenant: string, project: 
     }];
   });
   // An item the provider leaves out of the batch is not listed, and the list says it is incomplete.
-  const refused = process?.status === 'HTTP 401' || process?.status === 'HTTP 403';
+  // A sign-in page, which a CLI command reports with its own status, refuses as a 401 does.
+  const refused = /^HTTP (?:401|403|203|3\d\d)$/.test(process?.status ?? '');
   const listed: Discovery = { options, limited: !counted || choosable > listLimit || rows.length < asked.length,
     ...(refused ? { refused } : process && !levels ? { unreadLevels: true } : {}) };
   return counted ? { ...listed, unread: [...unread].map(([type, count]) => ({ type, count })) } : { ...listed, uncounted: true };

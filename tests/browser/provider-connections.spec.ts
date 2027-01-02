@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { booking } from '../assessment-captures.js';
 import type { SourceSnapshotV1 } from '../../src/core/lifecycle.js';
 import { belowFooter, noOverflow, tabTo, test } from './workspace-fixture.js';
 
@@ -1072,13 +1073,15 @@ test('a search finds the text that a formatted value shows', async ({ page, work
   await expect(page.locator('.capture-fields blockquote')).toHaveText('user\nagrees');
 });
 
-test('the list and the capture share the line of their headings and the start of their content', async ({ page, workspace: { url } }) => {
+test('the heading of the list is on the line of the tabs, and both columns start at one height', async ({ page, workspace: { url } }) => {
   await openMany(page, url, 50);
   if (page.viewportSize()!.width <= 760) return;
   const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
   const middle = async (selector: string) => { const { y, height } = await box(selector); return y + height / 2; };
-  expect(Math.abs(await middle('.capture-items .panel-title') - await middle('.capture-workspace .page-heading h1'))).toBeLessThanOrEqual(1);
+  expect(Math.abs(await middle('.capture-items .panel-title') - await middle('.capture-tabs [role=tab]'))).toBeLessThanOrEqual(1);
   expect(Math.abs((await box('.capture-items .source-card')).y - (await box('.reading-summary')).y)).toBeLessThanOrEqual(1);
+  await page.getByRole('tab', { name: 'Assessment' }).click();
+  expect(Math.abs((await box('.capture-items .source-card')).y - (await box('.assess-choice, .assess-empty')).y)).toBeLessThanOrEqual(1);
 });
 
 test('the summary leads to the items that need attention', async ({ page, workspace: { url } }) => {
@@ -1486,6 +1489,18 @@ test('the explanation of a capture stays on the line of its count, whatever the 
   }
   // On one line, the control does not make the fact taller than its text.
   expect((await fact.boundingBox())!.height).toBeLessThanOrEqual(18);
+});
+
+test('in a live session, a type that was not read is completed by choosing how to read it', async ({ page, workspace: { url } }) => {
+  const { snapshot, spec } = booking('github-projects', { more: { unread: [{ reason: 'type-not-mapped', type: { name: 'Risk' }, itemIds: ['PVTI_a99'], count: 1 }] } });
+  snapshot.items[0].links = { coverage: 'observed', entries: [...snapshot.items[0].links!.entries, { kind: 'child', name: 'child', target: 'PVTI_a99' }] };
+  await lifecycle(page, 'github-projects', ({ path }) => path === 'read' ? { json: { connectionId, paginationLimited: false, snapshot } } : undefined);
+  await openProvider(page, url, 'github-projects');
+  await readGitHub(page);
+  await page.getByRole('tab', { name: 'Assessment' }).click();
+  await page.getByLabel('Feature', { exact: true }).selectOption(spec);
+  await page.getByRole('button', { name: 'Assess', exact: true }).click();
+  await expect(page.locator('.assess-gaps').first()).toContainText('Choose how to read this type, and read the items again.');
 });
 
 test('the source card of a capture shows scope, coverage and session, and refreshes without another connection', async ({ page, workspace: { url } }) => {

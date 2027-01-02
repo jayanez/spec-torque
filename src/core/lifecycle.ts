@@ -388,6 +388,27 @@ export function unreadText({ reason, type, count, itemIds, keys }: NonNullable<S
   return parts.join(' · ');
 }
 
+/** How old a capture is, in whole days. A time in the future counts as today. */
+export const captureAgeText = (capturedAt: string, language: Language, now = Date.now()) =>
+  t(language, 'lifecycle.age', { count: Math.max(0, Math.floor((now - Date.parse(capturedAt)) / 86_400_000)) });
+
+/** The item types and fields that a capture did not read, one line each with its count. */
+export function notReadLines(snapshot: SourceSnapshotV1, language: Language): string[] {
+  const fields = new Map<string, { field: string; coverage: string; count: number }>();
+  for (const item of snapshot.items) for (const field of item.fields) {
+    const { id, coverage } = field;
+    if (coverage === 'observed' || coverage === 'absent' || coverage === 'not-applicable' || formatUnproven(field, item)) continue;
+    const key = JSON.stringify([id, coverage]);
+    const known = fields.get(key);
+    if (known) known.count++; else fields.set(key, { field: id, coverage, count: 1 });
+  }
+  return [
+    ...(snapshot.unread ?? []).map(entry => unreadText(entry, language)),
+    ...[...fields.values()].sort((a, b) => a.field < b.field ? -1 : a.field > b.field ? 1 : 0).map(({ field, coverage, count }) =>
+      t(language, 'lifecycle.fieldNotRead', { field: snapshotJson(field), coverage: t(language, coverageKeys[coverage as keyof typeof coverageKeys]), count })),
+  ];
+}
+
 export const formatUnprovenText = (fieldId: string, language: Language) =>
   t(language, 'lifecycle.format-unproven', { field: snapshotJson(fieldId) });
 

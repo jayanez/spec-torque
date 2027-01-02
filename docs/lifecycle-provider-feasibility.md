@@ -77,7 +77,9 @@ Add `--profile <file>` to read types that the provider's rule does not cover, or
 For Azure DevOps, supply a delegated bearer token in `SPECTORQUE_AZURE_ACCESS_TOKEN`
 or a PAT in `AZURE_DEVOPS_PAT`. Use the token for the selected organization. For
 Jira use `SPECTORQUE_JIRA_EMAIL` and `SPECTORQUE_JIRA_API_TOKEN` from the local
-credential environment. This Jira route uses Basic authentication on the Jira site.
+credential environment. This Jira route uses Basic authentication on the Jira site,
+or, with `--scoped-token` for an API token with scopes, on `api.atlassian.com` for
+that site. The command names on standard error what it did not read.
 Use numeric issue IDs to continue following an issue after a key change.
 
 For Jira, `--criteria-field` is optional. A project without a paragraph field for

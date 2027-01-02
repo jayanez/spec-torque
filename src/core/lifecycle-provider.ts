@@ -15,6 +15,9 @@ export const fieldsObject = z.record(z.string(), z.unknown());
 export const readableProject = (project: string) => Boolean(project.trim()) && project.length <= 100 && project !== '.' && project !== '..' &&
   !/[\\/%\p{Cc}\p{Cf}]/u.test(project);
 
+/** An area path that can be placed in a query. */
+export const readableArea = (area: string) => Boolean(area) && area.length <= 512 && !/[\p{Cc}\p{Cf}]/u.test(area);
+
 /** What the error of a request refused with HTTP 400 carries besides its message: the type that the answer names, only
  *  when it is one plain name. No other provider text is kept. */
 export interface ProviderRefusal { refusal?: { typeKey?: string } }

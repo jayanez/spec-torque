@@ -7,6 +7,7 @@ import { CHILD_PROCESS, NETWORK } from '../scripts/network-patterns.mjs';
 // The documented outbound surface (integrations/claude/README.md, docs/privacy.md). Adding a module or a host here is a privacy change.
 const DOCUMENTED = [
   'src/node/github.ts',   // public GitHub import, no credentials
+  'src/node/lifecycle-cli.ts', // explicit authenticated CLI lists, with the readers' list operations
   'src/node/lifecycle-github.ts', // explicit authenticated Projects capture and discovery
   'src/node/lifecycle-read.ts', // explicit authenticated Lifecycle CLI capture
   'src/node/lifecycle-session.ts', // standalone local provider sessions reuse the CLI readers
@@ -21,11 +22,12 @@ const ADDRESSES = [
 ];
 // src/node/server.ts imports node:http to listen on 127.0.0.1: a listener, never a client.
 const LISTENER = 'src/node/server.ts';
-// api.atlassian.com: where a Jira API token with scopes is sent, when the person selects that token type (Workbench sessions only).
+// api.atlassian.com: where a Jira API token with scopes is sent, when the person selects that token type (Workbench sessions and --scoped-token).
 const HOSTS = ['127.0.0.1:11434', 'api.atlassian.com', 'api.github.com', 'api.openai.com', 'dev.azure.com'];
 const PANE = 'integrations/claude/hooks/register.js';
 // `send(fetcher, url, …)` and `transport(…)` leave through the transport without matching NETWORK, so who can call them is pinned.
 const TRANSPORT_IMPORTERS = [
+  'src/node/lifecycle-cli.ts',
   'src/node/lifecycle-github.ts',
   'src/node/lifecycle-jira.ts',
   'src/node/lifecycle-read.ts', // also re-exports `transport`

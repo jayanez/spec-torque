@@ -2,8 +2,9 @@
 // one group, which practices look for the form of a file, and the private report.
 import { displayOf, itemLabel, type LeftOut } from './lifecycle-defaults.js';
 import { label, render, t, type MessageKey } from './i18n.js';
-import { evidenceOrigin, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
-import { PROJECT_FIELDS_FIELD, snapshotJson, unreadText, visibleControls, type SourceSnapshotV1, ineligibleCard, undisclosedCard } from './lifecycle.js';
+import { evidenceOrigin, type FeatureLimitError, type IneligibleCard, type LifecycleAssessment, type UnreadText } from './lifecycle-assessment.js';
+import { failedGates, type FailedGate, type Thresholds } from './gate.js';
+import { captureAgeText, PROJECT_FIELDS_FIELD, snapshotJson, unreadText, visibleControls, type SourceSnapshotV1, ineligibleCard, undisclosedCard } from './lifecycle.js';
 import type { ProjectedDocument } from './lifecycle-projection.js';
 import { DESCRIPTION, REPRO_STEPS } from './lifecycle-provider.js';
 import { notEvaluatedList } from './lifecycle-review.js';
@@ -32,6 +33,8 @@ export function groupFindings({ assessment, documents }: LifecycleAssessment): {
   return { withoutIds: [...groups.values()], others };
 }
 
+const coverageKeys = { complete: 'lifecycle.complete', partial: 'lifecycle.partial', unknown: 'lifecycle.unknown' } as const;
+
 const missingKeys = {
   spec: 'lifecycle.assessment.missing.spec', plan: 'lifecycle.assessment.missing.plan', tasks: 'lifecycle.assessment.missing.tasks',
 } as const satisfies Record<LifecycleAssessment['missing'][number], MessageKey>;
@@ -54,10 +57,11 @@ const namesOf = (result: LifecycleAssessment) =>
  * Why a result has no total or an unknown practice, and what moves neither: what was left out, and the fields read as HTML
  * without proof of their format. One sentence each. `show`
  * writes a name that comes from the provider. `possible` says, apart, what may belong to a feature whose items a person chose
- * and blocks nothing; `shown` limits the names of each of its sentences.
+ * and blocks nothing; `shown` limits the names of each of its sentences. `onScreen` names the choice of the Workbench for a
+ * type that was not read, in place of the profile file.
  */
 export function assessmentGaps(result: LifecycleAssessment, language: Language, show: (name: string) => string = snapshotJson,
-  shown = Infinity): { incomplete: string[]; listed: string[]; possible?: string[] } {
+  shown = Infinity, onScreen = false): { incomplete: string[]; listed: string[]; possible?: string[] } {
   const names = namesOf(result);
   const name = (id: string) => show(names.get(id) ?? id);
   const criteria = new Set(result.documents.flatMap(document => document.fields.filter(field => field.role === 'criteria').map(field => field.fieldId)));
@@ -96,7 +100,9 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
     if (!mappable && !entry.unplaced && !again) return sentence(entry);
     if (again) return [sentence(entry) + '.', t(language, 'lifecycle.assessment.unread.captureAgain', { count: entry.count ?? (entry.itemIds.length || 2) })].join(' ');
     return [sentence(entry) + '.', ...entry.unplaced ? [t(language, 'lifecycle.assessment.unread.unplaced', { count: entry.itemIds.length })] : [],
-      t(language, !entry.unplaced ? 'lifecycle.assessment.unread.mapType' : mappable ? 'lifecycle.assessment.unread.mapOrChoose' : 'lifecycle.assessment.unread.choose')].join(' ');
+      t(language, !entry.unplaced ? onScreen ? 'lifecycle.assessment.unread.readAs' : 'lifecycle.assessment.unread.mapType'
+        : !mappable ? 'lifecycle.assessment.unread.choose'
+          : onScreen ? 'lifecycle.assessment.unread.readAsOrChoose' : 'lifecycle.assessment.unread.mapOrChoose')].join(' ');
   };
   // One sentence for the same gap of several items.
   const groups = new Map<string, UnreadText>();
@@ -124,6 +130,12 @@ export function assessmentGaps(result: LifecycleAssessment, language: Language, 
   };
 }
 
+/** Why a feature does not fit in one assessment, with its name. */
+export function featureLimitMessage(snapshot: SourceSnapshotV1, error: FeatureLimitError, language: Language): string {
+  const item = snapshot.items.find(candidate => candidate.id === error.feature);
+  return t(language, error.messageKey, { ...error.params, feature: item ? itemLabel(displayOf(item)) : snapshotJson(error.feature) });
+}
+
 /** Provider text as Markdown code, so that none of it is read as a link, an image or HTML. */
 function code(text: string): string {
   const shown = visibleControls(text).replace(/\s+/g, ' ');
@@ -136,7 +148,7 @@ function code(text: string): string {
  * text. A passage is cited by its item, field, revision and original position, never by the address that only this
  * process knows.
  */
-function citations(result: LifecycleAssessment, language: Language, show: (text: string) => string) {
+export function citations(result: LifecycleAssessment, language: Language, show: (text: string) => string) {
   const names = namesOf(result);
   const item = (id: string) => show(names.get(id) ?? id);
   const position = (path: string, line: number) => {
@@ -245,10 +257,49 @@ function featureSummary(result: LifecycleAssessment, language: Language): string
 }
 
 /**
+ * Why the assessed features of a capture fail the thresholds of a check, one line each: the feature, and what it lacks. A
+ * capture without features has no total. No line means that every one passes.
+ */
+export function gateLines(results: readonly LifecycleAssessment[],
+  thresholds: Thresholds, language: Language): string[] {
+  const { min, requireComplete } = thresholds;
+  const totalRequired = min !== undefined || Boolean(requireComplete);
+  const flags = (gates: readonly FailedGate[]) => gates.map(gate => gate === 'min' ? `--min ${min}` : `--${gate}`).join(', ');
+  const lines: string[] = [];
+  for (const result of results) {
+    const { summary, decisions } = result.assessment;
+    const gates = failedGates(summary.score, decisions.length, thresholds);
+    if (!gates.length) continue;
+    const { position } = citations(result, language, text => visibleControls(text).replace(/\s+/g, ' '));
+    const head = result.documents.find(document => document.itemId === result.itemId)?.display;
+    const feature = head ? itemLabel(head) : snapshotJson(result.itemId);
+    const total = gates.filter(gate => gate !== 'fail-on-open');
+    if (total.length && summary.score === null) {
+      lines.push(t(language, 'lifecycle.gate.noTotal', { feature, gates: flags(total), assessed: summary.assessedDimensions,
+        missing: assessmentGaps(result, language).incomplete.join(' ') || t(language, 'lifecycle.gate.unassessed') }));
+    } else if (total.length) {
+      lines.push(t(language, 'lifecycle.gate.below', { feature, gates: flags(total), score: summary.score! }));
+    }
+    if (gates.includes('fail-on-open')) {
+      lines.push(t(language, 'lifecycle.gate.open', { feature, count: decisions.length,
+        list: decisions.map(line => position(line.path, line.line)).join(', ') }));
+    }
+  }
+  if (totalRequired && !results.length) lines.push(t(language, 'lifecycle.gate.noFeatures', { gates: flags(failedGates(null, 0, thresholds)) }));
+  return lines;
+}
+
+/** That a capture does not say what it left out: one of 1.0, or a partial one that names nothing. */
+export function unsaidLines(snapshot: SourceSnapshotV1, language: Language): string[] {
+  if (snapshot.schemaVersion === '1.0') return [t(language, 'lifecycle.assess.notRecorded')];
+  return snapshot.coverage !== 'complete' && !snapshot.unread?.length ? [t(language, 'lifecycle.assess.partialCapture')] : [];
+}
+
+/**
  * What belongs to the capture and to no result: what the profile leaves out and, without results, why there is nothing to
  * assess. `full` lists every item, as a report and the data do.
  */
-function captureNotes(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], { outside, broken }: LeftOut, language: Language,
+export function captureNotes(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], { outside, broken }: LeftOut, language: Language,
   { full = false, plain, quoted }: { full?: boolean; plain?: (text: string) => string; quoted?: (text: string) => string } = {}): string[] {
   const items = new Map(snapshot.items.map(item => [item.id, item]));
   const named = (id: string) => itemLabel(displayOf(items.get(id)!), undefined, plain, quoted);
@@ -263,8 +314,7 @@ function captureNotes(snapshot: SourceSnapshotV1, results: readonly LifecycleAss
   if (results.length) return lines;
   const { provider } = snapshot.source;
   lines.push(...(snapshot.unread ?? []).map(entry => unreadText(entry, language)));
-  if (snapshot.schemaVersion === '1.0') lines.push(t(language, 'lifecycle.assess.notRecorded'));
-  else if (snapshot.coverage !== 'complete' && !snapshot.unread?.length) lines.push(t(language, 'lifecycle.assess.partialCapture'));
+  lines.push(...unsaidLines(snapshot, language));
   for (const item of snapshot.items) {
     const reason = ineligibleCard(provider, item);
     if (reason) lines.push(t(language, ineligibleKeys[reason], { item: named(item.id) }));
@@ -275,9 +325,12 @@ function captureNotes(snapshot: SourceSnapshotV1, results: readonly LifecycleAss
 
 /** The results of a capture for a terminal, one per feature and no total of the capture. Without features, what was not
  *  read is still named. */
-export function lifecycleSummary(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], language: Language, leftOut: LeftOut): string {
+export function lifecycleSummary(snapshot: SourceSnapshotV1, results: readonly LifecycleAssessment[], language: Language, leftOut: LeftOut,
+  now = Date.now()): string {
   const head = [titleLine(PRODUCT_VERSION, t(language, 'lifecycle.assess.title', { provider: snapshot.source.provider, scope: snapshotJson(snapshot.scope) })),
     t(language, 'lifecycle.assessment.captured', { at: snapshot.capturedAt, revision: snapshotJson(snapshot.revision.value) }).slice(2),
+    t(language, 'lifecycle.assess.source', { origin: snapshotJson(snapshot.source.origin), project: snapshotJson(snapshot.source.projectId),
+      coverage: t(language, coverageKeys[snapshot.coverage]), age: captureAgeText(snapshot.capturedAt, language, now) }),
     results.length ? t(language, 'lifecycle.assess.features', { count: results.length }) : t(language, 'lifecycle.assess.noFeatures'),
     ...captureNotes(snapshot, results, leftOut, language)];
   if (!results.length) return head.join('\n');

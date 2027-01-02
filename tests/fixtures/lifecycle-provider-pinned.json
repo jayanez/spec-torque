@@ -3081,8 +3081,8 @@
    }
   ],
   "result": {
-   "error": "Error",
-   "message": "Could not resolve the Jira site."
+   "error": "LifecycleChoiceError",
+   "message": "lifecycle.connection.noCloudId"
   }
  },
  "azure redirected": {

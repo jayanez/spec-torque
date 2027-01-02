@@ -1,17 +1,13 @@
 // What the selector shows of the types and the hierarchy of a list (#471). The rules of what a type is are the core's.
-import { mappedKind, type TypeMapping } from '../core/lifecycle-kinds.js';
+import { mappedKind, typeKey, typeRows, type ItemKind, type ItemType, type TypeMapping, type TypeRow } from '../core/lifecycle-kinds.js';
 
-export type ItemType = TypeMapping['type'];
-export type ItemKind = TypeMapping['kind'];
+export { typeRows, type ItemKind, type ItemType, type TypeRow };
+
 export interface ListedItem { id: string; disabled?: boolean; type?: ItemType; parent?: string | null }
-/** A type that the provider's rule gives no kind, with what a person chose for it. */
-export interface TypeRow { type?: ItemType; count?: number; kind?: ItemKind }
 export interface Node<T> { option: T; parentUnread: boolean; children: Node<T>[] }
 
 export const readable = (option: ListedItem, mappings: readonly TypeMapping[]) =>
   !option.disabled || mappedKind(option.type, mappings) !== undefined;
-
-const typeKey = (type: ItemType | undefined) => type && (type.id === undefined ? 'name:' + type.name : 'id:' + type.id);
 
 export function withKind(mappings: readonly TypeMapping[], type: ItemType, kind: ItemKind | undefined): TypeMapping[] {
   const others = mappings.filter(entry => typeKey(entry.type) !== typeKey(type));
@@ -32,37 +28,6 @@ export function mergeMappings(base: readonly TypeMapping[], next: readonly TypeM
     const kindIn = (list: readonly TypeMapping[]) => list.find(entry => typeKey(entry.type) === key)?.kind;
     const kind = kindIn(next) === kindIn(base) ? kindIn(mine) : kindIn(next);
     return kind ? [{ type, kind }] : [];
-  });
-}
-
-/** In the order of their names, so that a row keeps its place. `unread`: the counts of the provider, which can reach
- *  beyond the items of the list. `uncounted`: there is no true count. `kept`: the types that have a row anyway. */
-export function typeRows({ options, unread, uncounted }: { options: readonly Pick<ListedItem, 'id' | 'disabled' | 'type'>[];
-  unread?: readonly { type: string | ItemType; count?: number }[]; uncounted?: boolean }, mappings: readonly TypeMapping[],
-  kept: readonly ItemType[] = []): TypeRow[] {
-  const rows = new Map<string, TypeRow>();
-  for (const { disabled, type } of options) {
-    if (!disabled) continue;
-    const key = typeKey(type) ?? '';
-    const row = rows.get(key) ?? { ...(type ? { type } : {}), count: 0 };
-    rows.set(key, { ...row, count: row.count! + 1 });
-  }
-  for (const { type: named, count } of unread ?? []) {
-    const type = typeof named === 'string' ? { name: named } : named;
-    const key = typeKey(type)!;
-    rows.set(key, { type: rows.get(key)?.type ?? type, count });
-  }
-  // A mapping stays on screen, so that it can be taken back, also when the list holds nothing of that type.
-  for (const type of [...mappings.map(entry => entry.type), ...kept]) {
-    const key = typeKey(type)!;
-    if (rows.has(key)) continue;
-    const count = options.filter(option => typeKey(option.type) === key).length;
-    rows.set(key, { type, ...(count && { count }) });
-  }
-  return [...rows.values()].sort((a, b) => (a.type?.name ?? '').localeCompare(b.type?.name ?? '')).map(({ count, ...known }) => {
-    const row: TypeRow = uncounted || count === undefined ? known : { ...known, count };
-    const kind = mappedKind(row.type, mappings);
-    return kind ? { ...row, kind } : row;
   });
 }
 

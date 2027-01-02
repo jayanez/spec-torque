@@ -11,11 +11,14 @@ The explicit `lifecycle-read github-projects` CLI route sends GraphQL queries an
 The standalone Workbench server can connect to Azure Boards, Jira Cloud or personal GitHub Projects on explicit request. The browser sends the credential in a JSON POST to the same loopback origin. The server retains it in memory for up to 30 minutes, also while the person visits other tabs of the Workbench, which show that a connection is open. It clears it on disconnect, when Sources shows another source and when the page closes. After the connection, the server lists the projects, areas, fields and items the credential can see, so the scope is chosen from lists; these requests are bounded and return identifiers, names or titles, item types and states only. The server builds every provider address itself: `api.github.com`, `dev.azure.com`, and, for Jira, one of two hosts by the token type you select: the selected `<tenant>.atlassian.net` site for an API token without scopes, or `api.atlassian.com` for an API token with scopes. A Jira credential is sent to that one host only. The lookup of a Jira site's cloud ID carries no credential. The Lifecycle readers send the credential only to the selected provider and refuse redirects. **Create token** opens the provider's own token page in a new tab; for Azure, the organization you typed is part of that address. Requests initiated by starting the Workbench, opening a repository or importing a local capture do not contact these providers. The bundled host launchers and MCP do not enable these session routes.
 
 The explicit `lifecycle-read` CLI command reads selected work items or issues from
-`dev.azure.com` or the selected `<tenant>.atlassian.net` site. It uses the local
-credential environment and rejects HTTP redirects. The snapshot is written to
+`dev.azure.com` or the selected `<tenant>.atlassian.net` site. `lifecycle-list` asks the same hosts for the areas, fields,
+types or items of one scope, and prints their identifiers, names, types and states. With `--scoped-token`, for a Jira API
+token with scopes, both commands send the token to `api.atlassian.com` for that site only, after asking the site for its
+cloud ID without a credential. Both use the local
+credential environment and reject HTTP redirects. The snapshot is written to
 standard output and can contain private text. A capture also holds the identifiers of parent and linked items, and the
-addresses of linked branches, commits, pull requests and hyperlinks. This command makes no provider
-edits and is unavailable through MCP. See the [provider capture instructions](lifecycle-provider-feasibility.md#capture-selected-items-from-the-cli).
+addresses of linked branches, commits, pull requests and hyperlinks. These commands make no provider
+edits and are unavailable through MCP. See the [provider capture instructions](lifecycle-provider-feasibility.md#capture-selected-items-from-the-cli).
 
 Both the CLI and the Workbench observe `Retry-After`. A read that a provider refuses with 429 or 503 is sent again after the wait, three times at most. On a successful answer, the wait delays the next request. A single wait is at most 30 seconds and an operation waits at most 60; beyond that it stops and says so. A write is never sent again.
 

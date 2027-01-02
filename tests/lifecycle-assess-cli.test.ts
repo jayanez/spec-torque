@@ -187,9 +187,8 @@ test('errors are clear, in both languages', async () => {
     [both, /--plan-item or --plan-file, not both/, /--plan-item o --plan-file, no ambos/],
     [[capture, '--plan-item', '10042'], /need --feature/, /necesitan --feature/],
     [[capture, '--feature', '10093', '--plan-file', join(folder, 'missing.md')], /Could not read the plan file/, /No se pudo leer el archivo del plan/],
-    [[capture, '--min', '10'], /lifecycle-assess requires/, /lifecycle-assess requiere/],
-    [[capture, '--require-complete'], /lifecycle-assess requires/, /lifecycle-assess requiere/],
-    [[capture, '--fail-on-open'], /lifecycle-assess requires/, /lifecycle-assess requiere/],
+    [[capture, '--min', '31'], /--min must be an integer from 0 to 30/, /--min debe ser un entero de 0 a 30/],
+    [[capture, '--min', ''], /lifecycle-assess requires/, /lifecycle-assess requiere/],
     [[capture, '--feature', ''], /lifecycle-assess requires/, /lifecycle-assess requiere/],
     [[], /lifecycle-assess requires/, /lifecycle-assess requiere/],
   ];
