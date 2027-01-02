@@ -71,6 +71,31 @@ In the Workbench, choose **Inspect a Lifecycle snapshot** under **Sources**, sel
 
 See the [synthetic booking fixtures](../fixtures/lifecycle/README.md) for all three provider formats. See the [provider matrix](lifecycle-provider-feasibility.md) for live operation prerequisites.
 
+### Work with a provider from the CLI
+
+Only `lifecycle-read`, `lifecycle-list` and `lifecycle-reconcile --apply` or `--recover` ask a provider, and only when you run them. Credentials come from the [environment variables of `lifecycle-read`](lifecycle-provider-feasibility.md#capture-selected-items-from-the-cli), never from an argument.
+
+```sh
+spectorque lifecycle-list azure-devops areas --tenant sandbox --project Lab
+spectorque lifecycle-list azure-devops types --tenant sandbox --project Lab --area 'Lab\Booking'
+spectorque lifecycle-list jira-cloud items --tenant sandbox --project LAB --scoped-token --json
+spectorque lifecycle-setup capture.json > profile.json
+```
+
+| Provider | Lists |
+|---|---|
+| Azure DevOps | `areas` (with `--project`), `types` and `items` (with `--project` and `--area`) |
+| Jira Cloud | `fields` (paragraph fields that can hold acceptance criteria), `types` and `items` (with `--project`) |
+| GitHub Projects | None: `lifecycle-read` reads the whole Project and names what it did not read |
+
+- A list is text in English or Spanish (`--language`), or data with `--json`. It says when it is incomplete; the counts of types are then lower bounds. It names the types that are not read, with their count. It holds private text.
+- An unknown or invalid project or area is an error. The command never asks for a wider scope instead.
+- `--scoped-token` is for a Jira API token with scopes, in `lifecycle-list` and `lifecycle-read`: the token goes only to `api.atlassian.com` for that site. Without the option it goes only to the site. The option only reads: `--account-id`, `--apply` and `--recover` refuse it.
+- `lifecycle-read` names on standard error the item types and fields that it did not read, with their count.
+- `lifecycle-setup` proposes a source profile from a capture. It reads that file only and writes nothing: the profile is on standard output, and what to review is on standard error. It proposes no `types` mappings: add the ones that you need.
+- To check a saved capture, run `lifecycle-snapshot <file> --profile <profile>`. To refresh it, run `lifecycle-read` again and compare the two with `lifecycle-snapshot --base-snapshot`.
+- To export a result, run `lifecycle-assess --output <file>`.
+
 ### Contract versions 1.0 and 1.1
 
 A snapshot and a profile are version 1.0 or 1.1. Both are read, and a 1.0 file gives the same output as before. The live readers write 1.1; what each one records is in [the provider notes](lifecycle-provider-feasibility.md#what-a-live-capture-records). SpecTorque 0.6.x rejects a 1.1 file.
@@ -154,6 +179,7 @@ spectorque lifecycle-assess capture.json --feature BOOK-1 --plan-item BOOK-9 --o
 - A feature without a total names what is missing or was not read. An unread item is not taken to be absent. A capture with nothing to assess says why: what was not read, that a 1.0 or partial capture does not record it, and its pull requests, archived cards and cards without content.
 - `--json` prints the results as data, in English. `--output <file>` writes the private Markdown report, or the data with `--json`, and is the only write; it does not replace an existing file, and only your user can read the new one (mode 600, where the system has file modes). Both hold the text of private items, and so does what the command prints: store it where only the right people can read it.
 - `--language es` presents text in Spanish.
+- `--min <0-30>`, `--require-complete` and `--fail-on-open` are the thresholds of `analyze`, applied to each feature. A threshold that fails exits 2, and standard error names the feature and why. A feature without a total fails `--min` and `--require-complete`, with what is missing. So does a capture or a profile feature that cannot be assessed. `--fail-on-open` fails on an open decision, such as `NEEDS CLARIFICATION`, in the text of the feature. One failing feature fails the command. The result is still printed or written.
 
 ### Review wording in selected fields
 

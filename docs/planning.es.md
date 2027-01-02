@@ -104,6 +104,31 @@ Un snapshot 1.1 registra más datos y dice cuándo no los conoce:
 
 Un perfil 1.1 puede además asignar los tipos del proveedor a las clases de SpecTorque (`types`; dos entradas no pueden tener el mismo `id` de tipo; `lifecycle-read --profile` [lee con ellas](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind), en inglés), guardar los elementos elegidos como cada feature y dónde está su plan (`features`) e indicar el objeto que hace de hito (`milestone`). El plan puede ser un documento del repositorio o un elemento, también en modo externo.
 
+### Trabajar con un proveedor desde la CLI
+
+Solo `lifecycle-read`, `lifecycle-list` y `lifecycle-reconcile --apply` o `--recover` preguntan a un proveedor, y solo cuando los ejecutas. Las credenciales salen de las [variables de entorno de `lifecycle-read`](lifecycle-provider-feasibility.md#capture-selected-items-from-the-cli) (en inglés), nunca de un argumento.
+
+```sh
+spectorque lifecycle-list azure-devops areas --tenant sandbox --project Lab --language es
+spectorque lifecycle-list azure-devops types --tenant sandbox --project Lab --area 'Lab\Booking'
+spectorque lifecycle-list jira-cloud items --tenant sandbox --project LAB --scoped-token --json
+spectorque lifecycle-setup captura.json > perfil.json
+```
+
+| Proveedor | Listas |
+|---|---|
+| Azure DevOps | `areas` (con `--project`), `types` e `items` (con `--project` y `--area`) |
+| Jira Cloud | `fields` (campos de párrafo que pueden contener criterios de aceptación), `types` e `items` (con `--project`) |
+| GitHub Projects | Ninguna: `lifecycle-read` lee el Project entero y nombra lo que no leyó |
+
+- Una lista es texto en inglés o español (`--language`), o datos con `--json`. Dice cuándo está incompleta; los recuentos de tipos son entonces cotas mínimas. Nombra los tipos que no se leen, con su número. Contiene texto privado.
+- Un proyecto o un área desconocidos o no válidos son un error. La orden nunca pide en su lugar un ámbito más amplio.
+- `--scoped-token` es para un token de API de Jira con ámbitos, en `lifecycle-list` y `lifecycle-read`: el token se envía solo a `api.atlassian.com` para ese sitio. Sin la opción se envía solo al sitio. La opción solo lee: `--account-id`, `--apply` y `--recover` la rechazan.
+- `lifecycle-read` nombra en la salida de error los tipos de elemento y los campos que no leyó, con su número.
+- `lifecycle-setup` propone un perfil de fuente a partir de una captura. Solo lee ese archivo y no escribe nada: el perfil sale por la salida estándar y lo que hay que revisar por la salida de error. No propone asignaciones `types`: añade las que necesites.
+- Para comprobar una captura guardada, ejecuta `lifecycle-snapshot <archivo> --profile <perfil>`. Para actualizarla, ejecuta otra vez `lifecycle-read` y compara las dos con `lifecycle-snapshot --base-snapshot`.
+- Para exportar un resultado, ejecuta `lifecycle-assess --output <archivo>`.
+
 ### Comprobar asociaciones y comparar revisiones
 
 Añade `--profile <archivo>` para comprobar un perfil de fuente contra el snapshot seleccionado. El perfil identifica un proveedor, proyecto, ámbito y modo de almacenamiento. Usa IDs estables para resolver asociaciones. Las claves antiguas sirven como historial y pueden cambiar. El perfil puede declarar qué fuente tiene autoridad sobre un campo, sin otorgar permisos de acceso al proveedor. No abre ninguna ruta asociada salvo que pases `--root <carpeta>`: entonces informa, sin leer el contenido, de si cada documento asociado y cada plan del repositorio es un archivo de esa carpeta (encontrado, no encontrado, por ejemplo en otra rama, o no comprobable, como una carpeta o un enlace que sale de ella). La asociación por ID de elemento no cambia con el archivo.
@@ -145,6 +170,7 @@ spectorque lifecycle-assess captura.json --feature BOOK-1 --plan-item BOOK-9 --o
 - Una feature sin nota nombra lo que falta o no se leyó. Un elemento sin leer no se da por ausente. Una captura sin nada que evaluar dice por qué: lo que no se leyó, que una captura 1.0 o parcial no lo registra, y sus pull requests, tarjetas archivadas y tarjetas sin contenido.
 - `--json` imprime los resultados como datos, en inglés. `--output <archivo>` escribe el informe privado en Markdown, o los datos con `--json`, y es la única escritura; no sustituye un archivo que ya exista, y el nuevo solo lo puede leer tu usuario (modo 600, donde el sistema tiene modos de archivo). Los dos contienen el texto de elementos privados, igual que lo que imprime la orden: guárdalo donde solo lo lean las personas adecuadas.
 - `--language es` presenta el texto en español.
+- `--min <0-30>`, `--require-complete` y `--fail-on-open` son los umbrales de `analyze`, aplicados a cada feature. Un umbral que no se cumple termina con código 2, y la salida de error nombra la feature y el motivo. Una feature sin total no cumple `--min` ni `--require-complete`, y se dice qué le falta. Tampoco una captura o una feature de un perfil que no se puede evaluar. `--fail-on-open` falla con una decisión abierta, como `NEEDS CLARIFICATION`, en el texto de la feature. Una feature que falla hace fallar la orden. El resultado se imprime o se escribe igualmente.
 
 ### Revisar la redacción de campos seleccionados
 
