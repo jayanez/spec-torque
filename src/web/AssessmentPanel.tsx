@@ -106,7 +106,8 @@ export function AssessmentPanel({ snapshot, language, session: [state, setState]
   }, [snapshot, feature, files, changing]);
   const readable = items.filter(item => itemReading(item) !== 'hidden');
   const unreadMark = (id: string) => !readable.some(item => item.id === id) && <span className="fine"> · {say('lifecycle.connection.notReadOption')}</span>;
-  const toggle = (id: string, on: boolean) => edit({ items: toggledItems(members, id, on, defaultMembers, Boolean(opened)) });
+  const written = Boolean(opened?.features?.find(entry => entry.id === feature)?.items);
+  const toggle = (id: string, on: boolean) => edit({ items: toggledItems(members, id, on, defaultMembers, written) });
 
   const plan = choice?.chosen?.plan;
   const planValue = !plan ? '' : plan.from === 'item' ? 'item:' + plan.itemId : 'file:' + plan.path;

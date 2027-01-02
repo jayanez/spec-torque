@@ -38,13 +38,13 @@ export function composeProfile(snapshot: SourceSnapshotV1, opened: SourceProfile
 /**
  * The items of a feature after one is ticked or unticked. `members` are those chosen now, the head first, and `usual` the
  * default ones. One that was not read stays: without it an incomplete feature could get a total. Null goes back to the
- * default items, which an opened profile never does by itself.
+ * default items, unless the opened profile writes those of this feature (`written`).
  */
-export function toggledItems(members: readonly string[], id: string, on: boolean, usual: readonly string[], opened: boolean): string[] | null {
+export function toggledItems(members: readonly string[], id: string, on: boolean, usual: readonly string[], written: boolean): string[] | null {
   const [head, ...others] = members;
   const chosen = others.filter(member => member !== id);
   if (on) chosen.push(id);
-  const same = !opened && chosen.length === usual.length && usual.every(member => chosen.includes(member));
+  const same = !written && chosen.length === usual.length && usual.every(member => chosen.includes(member));
   return same ? null : [head, ...chosen];
 }
 

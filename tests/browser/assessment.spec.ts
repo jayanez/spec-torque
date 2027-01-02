@@ -292,6 +292,22 @@ test('an item that was not read stays chosen when another one is unticked and ti
   await expect(score(page)).not.toContainText('/30');
 });
 
+test('a profile that leaves the items to the default goes back to them, and the gap still blocks the total', async ({ page, workspace }) => {
+  const { snapshot, spec, plan } = booking('jira-cloud', { more: { unread: [{ reason: 'not-received', itemIds: ['20099'], count: 1 }] } });
+  // Nothing says where 20099 belongs, so it may be a child of the feature.
+  snapshot.items[0].links = { ...snapshot.items[0].links!, coverage: 'partial' };
+  await open(page, workspace.url, snapshot);
+  await page.getByLabel('Open profile').setInputFiles(profileOf(snapshot, [{ id: spec, plan: { from: 'item', itemId: plan } }]));
+  await assess(page);
+  await expect(score(page)).toContainText('Incomplete');
+  await page.getByRole('button', { name: 'Change items' }).click();
+  await page.getByRole('checkbox', { name: /BOOK-14/ }).uncheck();
+  await page.getByRole('checkbox', { name: /BOOK-14/ }).check();
+  await assess(page);
+  await expect(score(page)).toContainText('Incomplete');
+  await expect(score(page)).not.toContainText('/30');
+});
+
 test('a plan item that was not read is shown as chosen', async ({ page, workspace }) => {
   const { snapshot, spec } = booking('jira-cloud', { more: { unread: [{ reason: 'not-received', itemIds: ['20099'], count: 1 }] } });
   await open(page, workspace.url, snapshot);
