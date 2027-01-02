@@ -31,6 +31,7 @@ import { errorMessage, errorText, InterfaceError, type ErrorMessage } from './er
 import { LimitHint } from './LimitHint.js';
 import { limitText } from './limit-hints.js';
 import { HISTORY_LIMIT } from '../core/limits.js';
+import type { TypeMapping } from '../core/lifecycle-kinds.js';
 
 // `demo` marks an unedited sample: kept as the baseline for a sample edit, but not listed in History.
 // `scope` is the feature or changed set assessed, however it was opened; null for everything.
@@ -399,7 +400,13 @@ export function App() {
     </SourcesPage>}
     {tab === 'analyze' && capture && <SnapshotEvidence key={[capture.source, capture.snapshot.source.origin, capture.snapshot.source.projectId, capture.snapshot.scope].join('\n')} snapshot={capture.snapshot}
       imported={capture.source === 'snapshot'} limits={capture.limits} account={capture.account} project={capture.project} language={language} source={capture.source}
-      expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} refreshing={reading && source === capture.source} onRefresh={() => { if (capture.scope) refreshCapture.current?.(capture.scope); }}
+      expiresAt={session?.source === capture.source && session.expiresAt === capture.session ? session.expiresAt : undefined} refreshing={reading && source === capture.source} types={(capture.scope as { types?: TypeMapping[] } | undefined)?.types}
+      onRefresh={types => {
+        if (!capture.scope) return;
+        const { types: applied, ...scope } = capture.scope as { types?: TypeMapping[] };
+        const next = types ?? applied;
+        refreshCapture.current?.({ ...scope, ...(next?.length && { types: next }) });
+      }}
       onChangeSource={() => openSources()} onClose={() => { setCapture(undefined); returnToAnalysis(); }} headingRef={captureHeading}/>}
     <div className="workspace" style={panels.style} hidden={tab !== 'analyze' || Boolean(capture)}><SourcePanel source={source} activeSource={localSource} sourcesOpen={tab === 'sources'} onChangeSource={target => openSources(target)} controlsTarget={sourceActions} set={set} scoped={scoped} feature={feature} onFeature={changeFeature} selected={selected} language={language} local={local} pending={pending} panels={panels} displayName={displayName} onLoad={load} canAutoLoad={untouched} onPasteDraftChange={setPasteDirty} onSelect={openDocument} onError={fail} onClearError={() => setError(undefined)}/><main className="analysis">
       <div className="page-heading"><h1 ref={reviewHeading} tabIndex={-1} className="panel-title">{t(language, emptyRepository ? 'lifecycle.connection.emptyRepository' : 'ui.app.heading')}</h1>{!emptyRepository && <button disabled={pending} onClick={() => setTab('build')}>{t(language, 'ui.app.newSpec')}</button>}</div>

@@ -53,6 +53,7 @@ async function openItem(page: Page) {
   await expect(page.locator('.capture-item h2')).toHaveText('Hold a booking');
 }
 
+const captureCard = (page: Page) => page.locator('.capture-workspace .source-card');
 const rows = (page: Page) => page.locator('.capture-item .capture-fields li');
 const trigger = (page: Page, name: string) => page.locator('.capture-item').getByRole('button', { name, exact: true });
 const overlaps = async (first: Locator, second: Locator) => {
@@ -575,4 +576,120 @@ test('the marks and the cards are written in Spanish too', async ({ page, worksp
   await page.keyboard.press('Escape');
   await expect(trigger(page, 'Campo sin nombre 3, Vacío')).toBeVisible();
   await noOverflow(page);
+});
+
+// A narrow view shows the list, the summary and an item one at a time.
+async function showSummary(page: Page) {
+  if (!await page.locator('.reading-summary').isVisible()) await page.locator('.capture-summary-row').click();
+  await expect(page.locator('.reading-summary')).toBeVisible();
+}
+async function showList(page: Page) {
+  if (!await page.locator('.capture-list').isVisible()) await page.locator('.capture-steps button').first().click();
+  await expect(page.locator('.capture-list')).toBeVisible();
+}
+
+test('an imported capture shows the hierarchy, what was not read under its parent, repro steps and missing Project fields', async ({ page, workspace: { url } }) => {
+  const child = (id: string, parent: string, title: string, fields: Field[]): Item =>
+    ({ ...item(id, id, [seen('title', title), ...fields]), parent: { coverage: 'observed', id: parent } });
+  const bug = child('2', '1', 'Double charge', [gap('body', 'absent'), seen('Microsoft.VSTS.TCM.ReproSteps', 'Pay twice.')]);
+  const story = item('1', '1', [seen('title', 'Hold a booking'), seen('body', 'The guest keeps the room.')]);
+  await open(page, url, 'azure-devops', [], 'en', undefined, [bug, story]);
+  await expect(page.locator('.capture-list [role=option] strong')).toHaveText(['Hold a booking', 'Double charge']);
+  await expect(page.locator('.capture-filters')).toHaveCount(0);
+  await showSummary(page);
+  await expect(page.locator('.reading-summary')).not.toContainText('without a description');
+  await showList(page);
+  await page.locator('.capture-list [role=option]').nth(1).click();
+  await expect(trigger(page, 'Repro steps')).toBeVisible();
+  await expect(rows(page).filter({ hasText: 'Repro steps' })).toContainText('Pay twice.');
+  await trigger(page, 'Repro steps').click();
+  await expect(page.locator('.hint-card:popover-open code')).toHaveText('Microsoft.VSTS.TCM.ReproSteps');
+});
+
+test('Project fields that did not arrive are one marked row, said once when no item has them', async ({ page, workspace: { url } }) => {
+  const card = (id: string, title: string) => item(id, 'lab/booking#' + id, [seen('title', title), seen('body', 'Text'), gap('project-fields', 'unknown')]);
+  await open(page, url, 'github-projects', [], 'en', undefined, [card('1', 'Hold a booking')]);
+  await openItem(page);
+  await expect(trigger(page, 'Other Project fields, Not received')).toBeVisible();
+  await expect(page.locator('.capture-item')).not.toContainText('Unnamed field');
+  await showList(page);
+  await expect(captureCard(page)).toContainText('Content read');
+  await open(page, url, 'github-projects', [], 'en', undefined, [card('1', 'Hold a booking'), card('2', 'Charge a booking')]);
+  await showSummary(page);
+  await expect(page.locator('.reading-summary')).toContainText('Other Project fields not received in any item');
+  await showList(page);
+  await expect(captureCard(page)).toContainText('Content read');
+  await page.locator('.capture-list [role=option]').first().click();
+  await expect(page.locator('.capture-item')).not.toContainText('Other Project fields');
+});
+
+test('what was not read is counted under its parent and in the summary', async ({ page, workspace: { url } }) => {
+  await page.goto(url + '?lang=en');
+  const parent = item('1', '1', [seen('title', 'Hold a booking'), seen('body', 'Text')]);
+  const snapshot: SourceSnapshotV1 = { schemaVersion: '1.1', milestones: { coverage: 'unknown', entries: [] }, origin: 'synthetic', mode: 'external-only', language: 'en',
+    scope: 'Lab\\Booking', source: { provider: 'azure-devops', origin: 'https://dev.azure.com', projectId: guid }, capturedAt: '2026-12-31T10:00:00Z',
+    revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage: 'partial', items: [parent],
+    unread: [{ reason: 'type-not-mapped', type: { name: 'Risk' }, count: 2, itemIds: ['7', '8'], parents: [{ coverage: 'observed', id: '1', itemIds: ['7', '8'] }] }] };
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await page.locator('[data-source-option="snapshot"]').click();
+  await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles({ name: 'capture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot)) });
+  await expect(page.locator('.capture-list [role=option]')).toContainText('Not read: Risk · 2');
+  await showSummary(page);
+  await expect(page.locator('.reading-summary')).toContainText('Risk · 2');
+  await expect(page.locator('.reading-summary').getByRole('heading', { name: 'Types not read' })).toHaveCount(1);
+  await expect(page.locator('.reading-summary .type-list li')).toHaveText(['Risk · 2']);
+  await expect(page.locator('.reading-summary').getByRole('combobox')).toHaveCount(0);
+  await expect(page.locator('.reading-summary select')).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test('the list says under the key what was not read, and an unread item is named by its key', async ({ page, workspace: { url } }) => {
+  await page.goto(url + '?lang=en');
+  const story: Item = { ...item('10001', 'LAB-1', [seen('title', 'Hold a booking'), seen('body', 'Text')], ['10002']), parent: { coverage: 'observed', id: '10002' } };
+  const other: Item = { ...item('10003', 'LAB-3', [seen('title', 'Charge a booking'), seen('body', 'Text')]), parent: { coverage: 'observed', id: '10999' } };
+  const parent = item('10004', 'LAB-4', [seen('title', 'Refunds'), seen('body', 'Text')]);
+  const snapshot: SourceSnapshotV1 = { schemaVersion: '1.1', milestones: { coverage: 'unknown', entries: [] }, origin: 'synthetic', mode: 'external-only', language: 'en',
+    scope: '10000', source: { provider: 'jira-cloud', origin: 'https://lab.atlassian.net', projectId: '10000' }, capturedAt: '2026-12-31T10:00:00Z',
+    revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage: 'partial', items: [story, other, parent],
+    unread: [{ reason: 'type-not-mapped', type: { name: 'Spike' }, count: 2, itemIds: ['10002', '10005'], keys: [{ id: '10002', key: 'LAB-2' }, { id: '10005', key: 'LAB-5' }],
+      parents: [{ coverage: 'observed', id: '10004', itemIds: ['10005'] }] }] };
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await page.locator('[data-source-option="snapshot"]').click();
+  await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles({ name: 'capture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot)) });
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  await showList(page);
+  const row = (name: string) => page.locator('.capture-list [role=option]').filter({ hasText: name });
+  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+  expect(await top(row('Refunds').getByText('Not read: Spike · 1'))).toBeGreaterThan(await top(row('Refunds').getByText('LAB-4')));
+  expect(await top(row('Charge a booking').getByText('Parent not read'))).toBeGreaterThan(await top(row('Charge a booking').getByText('LAB-3')));
+  await row('Hold a booking').click();
+  const detail = page.locator('.capture-item');
+  await expect(detail).toContainText('Part of LAB-2');
+  await expect(detail).toContainText('Depends on LAB-2');
+  await expect(page.locator('.capture-workspace')).not.toContainText('10002', { useInnerText: true });
+});
+
+const imported = async (page: Page, url: string, items: Item[], unread: SourceSnapshotV1['unread'] = []) => {
+  await page.goto(url + '?lang=en');
+  const snapshot: SourceSnapshotV1 = { schemaVersion: '1.1', milestones: { coverage: 'unknown', entries: [] }, origin: 'synthetic', mode: 'external-only', language: 'en',
+    scope: 'Lab\\Booking', source: { provider: 'azure-devops', origin: 'https://dev.azure.com', projectId: guid }, capturedAt: '2026-12-31T10:00:00Z',
+    revision: { kind: 'sha256', value: 'ab12'.repeat(16) }, coverage: 'partial', items, unread };
+  await page.getByRole('button', { name: 'Sources', exact: true }).click();
+  await page.locator('[data-source-option="snapshot"]').click();
+  await page.locator('.lifecycle-snapshot input[type=file]').setInputFiles({ name: 'capture.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(snapshot)) });
+  await expect(page.locator('.capture-workspace')).toBeVisible();
+  await showList(page);
+};
+const child = (id: string, title: string, parent: Item['parent']): Item => ({ ...item(id, id, [seen('title', title), seen('body', 'Text')]), parent,
+  ...(parent?.coverage === 'unknown' && { coverage: 'partial' }) });
+
+test('a parent not read and another outside the capture are still said', async ({ page, workspace: { url } }) => {
+  await imported(page, url, [child('1', 'Hold a booking', { coverage: 'unknown' }), child('2', 'Charge a booking', { coverage: 'observed', id: '99' })]);
+  await expect(page.locator('.capture-workspace').getByText('Parent not read in any item')).toHaveCount(1);
+});
+
+test('what was not read without a type says that none was sent', async ({ page, workspace: { url } }) => {
+  await imported(page, url, [child('1', 'Hold a booking', { coverage: 'absent' })],
+    [{ reason: 'type-not-mapped', count: 2, itemIds: ['7', '8'], parents: [{ coverage: 'observed', id: '1', itemIds: ['7', '8'] }] }]);
+  await expect(page.locator('.capture-list [role=option] .below')).toHaveText('Not read: type not sent by the provider · 2');
 });

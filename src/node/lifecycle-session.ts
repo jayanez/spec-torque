@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { LifecycleSnapshotError, type CaptureLimit } from '../core/lifecycle.js';
+import { typeMappings } from '../core/lifecycle-profile.js';
 import { CONNECTION_LIMIT, CONNECTION_MINUTES, LIFECYCLE_ITEM_LIMIT } from '../core/limits.js';
 import { credentials, jiraCriteriaField, readableProject, readLifecycleProvider, transport, webLabel } from './lifecycle-read.js';
 import { paced, type Hold } from './lifecycle-transport.js';
@@ -27,10 +28,12 @@ const connectionId = z.string().regex(/^[a-f0-9]{64}$/);
 const handle = z.strictObject({ connectionId });
 const discovery = z.strictObject({ connectionId, kind: z.enum(['areas', 'fields', 'items']), project: project.optional(), area: area.optional() });
 const reading = z.strictObject({ connectionId, scope: z.unknown() });
+// What a person chose to read a type as. The same rules as the `types` of a source profile.
+const types = typeMappings.optional();
 const scopes = {
-  'azure-devops': z.strictObject({ project, area, ids }),
-  'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField).optional(), ids }),
-  'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/), openOnly: z.boolean().optional() }),
+  'azure-devops': z.strictObject({ project, area, ids, types }),
+  'jira-cloud': z.strictObject({ project, criteriaField: z.string().regex(jiraCriteriaField).optional(), ids, types }),
+  'github-projects': z.strictObject({ project: z.string().regex(/^[1-9][0-9]{0,9}$/), openOnly: z.boolean().optional(), types }),
 };
 const lifetime = CONNECTION_MINUTES * 60_000;
 
@@ -224,14 +227,17 @@ export function lifecycleSessions(fetcher: typeof fetch = fetch, ttl = lifetime)
           if (limit.kind === 'fields') limits.fieldLimited = true;
           else limits[limit.kind === 'cards' ? 'cardLimit' : 'sizeLimit'] = { kept: limit.kept, total: limit.total };
         };
+        // The mappings of the request, for the source that is read. They are kept nowhere.
+        const { types: mapped, ...selection } = scope.data;
+        const profile = mapped && { types: mapped };
         const snapshot = input.provider === 'github-projects'
           ? await readPersonalGitHubProject(session.login ?? '', scope.data.project, input.language, env, operationFetch, onLimit,
-            (scope.data as z.infer<typeof scopes['github-projects']>).openOnly ? count => { limits.excluded = count; } : undefined)
+            (scope.data as z.infer<typeof scopes['github-projects']>).openOnly ? count => { limits.excluded = count; } : undefined, profile)
           : input.provider === 'azure-devops'
             ? await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
-              ...(scope.data as z.infer<typeof scopes['azure-devops']>) }, env, operationFetch, onLimit)
+              ...(selection as Omit<z.infer<typeof scopes['azure-devops']>, 'types'>), profile }, env, operationFetch, onLimit)
             : await readLifecycleProvider({ provider: input.provider, tenant: input.tenant, language: input.language,
-              ...(scope.data as z.infer<typeof scopes['jira-cloud']>),
+              ...(selection as Omit<z.infer<typeof scopes['jira-cloud']>, 'types'>), profile,
               ...(session.jiraBase?.startsWith('https://api.atlassian.com/') ? { apiBase: session.jiraBase } : {}) }, env, operationFetch, onLimit);
         // Pinned per project, not per selection: choosing other items or coming back to a project must still notice a replacement.
         const known = session.projects.get(scope.data.project);

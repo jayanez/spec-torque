@@ -142,9 +142,11 @@ test('Azure items double a single quote in the area literal and describe each it
   assert.equal(calls[0].body.query, "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project " +
     "AND [System.AreaPath] = 'Lab\\O''Brien'' OR 1=1' " +
     "ORDER BY [System.Id]");
-  assert.deepEqual(calls[1].body, { ids: [4, 5], fields: ['System.Title', 'System.WorkItemType', 'System.State'], errorPolicy: 'Omit' });
+  assert.deepEqual(calls[1].body, { ids: [4, 5], fields: ['System.Title', 'System.WorkItemType', 'System.State', 'System.Parent'], errorPolicy: 'Omit' });
+  // Without the levels of the process no type has a kind here, and a person can map it.
   assert.deepEqual(found, { status: 200, value: { connectionId, limited: false, options: [
-    { id: '4', name: 'Booking', detail: '#4 · User Story · New' }, { id: '5', name: '5', detail: '#5' }], unread: [] } });
+    { id: '4', name: 'Booking', detail: '#4 · User Story · New', type: { name: 'User Story' }, disabled: true },
+    { id: '5', name: '5', detail: '#5' }], unread: [{ type: 'User Story', count: 1 }], unreadLevels: true } });
 });
 
 test('Azure items left out of the batch mark the list incomplete', async t => {
@@ -152,7 +154,7 @@ test('Azure items left out of the batch mark the list incomplete', async t => {
     [batchUrl]: { value: [{ id: 4, fields: { 'System.Title': 'Booking' } }] } });
   const connectionId = await connect(credentials.azure);
   assert.deepEqual(await run('discover', { connectionId, kind: 'items', project: 'Lab', area: 'Lab' }),
-    { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }], unread: [] } });
+    { status: 200, value: { connectionId, limited: true, options: [{ id: '4', name: 'Booking', detail: '#4' }], unread: [], unreadLevels: true } });
 });
 
 test('Azure areas flatten to backslash paths in tree order', async t => {
@@ -196,7 +198,7 @@ test('lists are capped at 200 options and say so', async t => {
       assert.equal(value.limited, limited, kind);
     }
     // Above 200 items the list takes one more batch.
-    assert.equal(azure.calls.at(-1)!.body.ids.length, count - 200 || 200);
+    assert.equal(azure.calls.filter(call => call.body?.ids).at(-1)!.body.ids.length, count - 200 || 200);
 
     // Jira pages hold 200 at most: its own page markers report the remainder.
     const jira = harness(t, { ...jiraRoutes,
@@ -233,7 +235,7 @@ test('Jira fields keep paragraph custom fields and suggest the criteria by name'
     { id: 'customfield_2', name: 'Notes', detail: 'customfield_2', suggested: false }] });
 });
 
-test('Jira items disable the issue types the reader does not observe', async t => {
+test('Jira items carry their type and parent, and an issue without a type is listed as before', async t => {
   const issue = (key: string, issuetype: unknown, summary: string | null = key + ' title') =>
     ({ key, fields: { summary, status: { name: 'To Do' }, issuetype } });
   const { calls, run, connect } = harness(t, { ...jiraRoutes, [site + '/rest/api/3/search/jql']: { issues: [
@@ -243,17 +245,17 @@ test('Jira items disable the issue types the reader does not observe', async t =
     issue('LAB-8', { name: 'Historia de usuario', subtask: false }), issue('LAB-9', { name: 'Error', subtask: false })] } });
   const connectionId = await connect(credentials.jira);
   const { value } = await run('discover', { connectionId, kind: 'items', project: 'LAB' });
-  assert.deepEqual(calls.at(-1)!.body, { jql: 'project = "LAB" ORDER BY key ASC', maxResults: 200, fields: ['summary', 'issuetype', 'status'] });
+  assert.deepEqual(calls.at(-1)!.body, { jql: 'project = "LAB" ORDER BY key ASC', maxResults: 200, fields: ['summary', 'issuetype', 'status', 'parent'] });
   assert.deepEqual(value.options, [
-    { id: 'LAB-1', name: 'LAB-1 title', detail: 'LAB-1 · Story · To Do' },
-    { id: 'LAB-2', name: 'LAB-2 title', detail: 'LAB-2 · Task · To Do' },
-    { id: 'LAB-3', name: 'LAB-3 title', detail: 'LAB-3 · Step · To Do' },
-    { id: 'LAB-4', name: 'LAB-4 title', detail: 'LAB-4 · Epic · To Do', disabled: true },
+    { id: 'LAB-1', name: 'LAB-1 title', detail: 'LAB-1 · Story · To Do', type: { name: 'Story' } },
+    { id: 'LAB-2', name: 'LAB-2 title', detail: 'LAB-2 · Task · To Do', type: { name: 'Task' } },
+    { id: 'LAB-3', name: 'LAB-3 title', detail: 'LAB-3 · Step · To Do', type: { name: 'Step' }, parent: null },
+    { id: 'LAB-4', name: 'LAB-4 title', detail: 'LAB-4 · Epic · To Do', type: { name: 'Epic' }, disabled: true },
     { id: 'LAB-5', name: 'LAB-5', detail: 'LAB-5 · To Do', disabled: true },
-    { id: 'LAB-6', name: 'LAB-6 title', detail: 'LAB-6 · Historia · To Do' },
-    { id: 'LAB-7', name: 'LAB-7 title', detail: 'LAB-7 · Tarea · To Do' },
-    { id: 'LAB-8', name: 'LAB-8 title', detail: 'LAB-8 · Historia de usuario · To Do' },
-    { id: 'LAB-9', name: 'LAB-9 title', detail: 'LAB-9 · Error · To Do', disabled: true }]);
+    { id: 'LAB-6', name: 'LAB-6 title', detail: 'LAB-6 · Historia · To Do', type: { name: 'Historia' } },
+    { id: 'LAB-7', name: 'LAB-7 title', detail: 'LAB-7 · Tarea · To Do', type: { name: 'Tarea' } },
+    { id: 'LAB-8', name: 'LAB-8 title', detail: 'LAB-8 · Historia de usuario · To Do', type: { name: 'Historia de usuario' } },
+    { id: 'LAB-9', name: 'LAB-9 title', detail: 'LAB-9 · Error · To Do', type: { name: 'Error' } }]);
 });
 
 test('a Jira project that is not a key is rejected before egress', async t => {
@@ -470,7 +472,7 @@ test('names and details are shortened for display and identifiers are not', asyn
     fields: { summary: long, status: { name: long }, issuetype: { name: 'Story', subtask: false } } }] } });
   const joined = await jira.connect(credentials.jira);
   assert.deepEqual((await jira.run('discover', { connectionId: joined, kind: 'items', project: 'LAB' })).value.options,
-    [{ id: 'LAB-1', name: short, detail: 'LAB-1 · Story · ' + 'n'.repeat(183) + '…' }]);
+    [{ id: 'LAB-1', name: short, detail: 'LAB-1 · Story · ' + 'n'.repeat(183) + '…', type: { name: 'Story' } }]);
 });
 
 test('an anonymous Azure account is not a connection', async t => {

@@ -1,7 +1,7 @@
 // Jira Cloud: reading, discovery and field updates. Requests go through the shared transport.
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { itemKind, offeredTypes } from '../core/lifecycle-kinds.js';
+import { itemKind } from '../core/lifecycle-kinds.js';
 import { typesFor } from '../core/lifecycle-profile.js';
 import { DEPENDENCIES_FIELD, type LifecycleItemV1, type SourceEvidenceV1 } from '../core/lifecycle.js';
 import {
@@ -47,6 +47,13 @@ function jiraParent(value: unknown, subtask: boolean): NonNullable<LifecycleItem
   return parent.success ? { coverage: 'observed', id: parent.data.id } : { coverage: 'unknown' };
 }
 
+/** The list names items by key. As in the read, a subtask without a parent has one that was not read. */
+function listedParent(value: unknown, subtask = false): { parent?: string | null } {
+  if (value === undefined || value === null) return subtask ? { parent: null } : {};
+  const parent = z.object({ key: z.string().max(80) }).safeParse(value);
+  return { parent: parent.success ? parent.data.key : null };
+}
+
 // `apiBase` is set only by the local session after it verified the Atlassian gateway for a scoped token.
 // Without `criteriaField` the specification of an issue is its description: no criteria are asked for or recorded.
 export type JiraReadRequest = CommonRead & { provider: 'jira-cloud'; criteriaField?: string; apiBase?: string };
@@ -64,7 +71,6 @@ export const jiraCriteriaField = /^customfield_[1-9][0-9]{0,14}$/;
 export const jiraProjectKeyPattern = /^[A-Z][A-Z0-9_]{0,63}$/;
 export const jiraOrigin = (tenant: string) => 'https://' + tenant + '.atlassian.net';
 
-const jiraOffered: readonly string[] = offeredTypes['jira-cloud'];
 /** The type of an issue. `hierarchyLevel` is over 0 for an epic and what is above it, and under 0 for a subtask, in company-managed
  *  and team-managed projects alike: `IssueTypeDetails` in the REST API of Jira Cloud. */
 const jiraType = z.object({ subtask: z.boolean(), name: z.string().min(1), id: z.string().optional().catch(undefined),
@@ -215,7 +221,9 @@ const jiraListPages = 10;
 const jiraSearchPage = z.object({ isLast: z.boolean().optional(), nextPageToken: z.string().nullish(), issues: z.array(z.object({
   key: z.string().min(1).max(100),
   fields: z.object({ summary: label.nullish(), status: z.object({ name: label }).nullish(),
-    issuetype: z.object({ name: label, subtask: z.boolean() }).nullish() }),
+    issuetype: jiraType.extend({ name: label }).nullish(),
+    // Read apart, so that a parent in a shape that is not known leaves only that unknown.
+    parent: z.unknown().optional() }),
 })).max(listLimit) });
 
 /** What the transport says of a server that failed or that could not be reached. A refusal or a limit is neither. */
@@ -228,11 +236,15 @@ export async function jiraItems(get: ProviderRequest, base: string, project: str
   const tokens = new Set<string>();
   let nextPageToken: string | undefined;
   let complete = false;
-  for (let request = 0; request < jiraListPages && found.size < listLimit; request++) {
+  // The rule of the read: a type that it gives no kind is not selectable until a person maps it.
+  const read = ({ issuetype: type }: z.infer<typeof jiraSearchPage>['issues'][number]['fields']) =>
+    Boolean(type && itemKind(type, { provider: 'jira-cloud', subtask: type.subtask, hierarchyLevel: type.hierarchyLevel }));
+  // The limit of a list is of what can be chosen, so the pages go on while the others take places in them.
+  for (let request = 0; request < jiraListPages && [...found.values()].filter(read).length < listLimit; request++) {
     let answer: unknown;
     try {
       answer = await get(base + '/rest/api/3/search/jql', {
-        jql: 'project = "' + project + '" ORDER BY key ASC', maxResults: listLimit, fields: ['summary', 'issuetype', 'status'],
+        jql: 'project = "' + project + '" ORDER BY key ASC', maxResults: listLimit, fields: ['summary', 'issuetype', 'status', 'parent'],
         ...(nextPageToken ? { nextPageToken } : {}) });
     } catch (error) {
       // What was listed stays, as an incomplete list.
@@ -249,13 +261,17 @@ export async function jiraItems(get: ProviderRequest, base: string, project: str
     if (!nextPageToken || tokens.has(nextPageToken) || found.size === before) break;
     tokens.add(nextPageToken);
   }
-  return list([...found].map(([key, fields]) => {
+  // Up to one limit of items to choose from, and one of the others.
+  const kept = [0, 0];
+  const listed = [...found].filter(([, fields]) => ++kept[read(fields) ? 0 : 1] <= listLimit);
+  return { options: listed.map(([key, fields]) => {
     const type = fields.issuetype;
     return { id: key, name: fields.summary || key,
       detail: [key, type?.name, fields.status?.name].filter(Boolean).join(' · '),
-      // Stories, tasks and subtasks. Other types stay visible, not selectable, also the ones that the reader takes.
-      ...(type && (type.subtask || jiraOffered.includes(type.name)) ? {} : { disabled: true }) };
-  }), !complete);
+      ...(type ? { type: { name: type.name, ...(type.id === undefined ? {} : { id: type.id }) } } : {}),
+      ...listedParent(fields.parent, type?.subtask),
+      ...(read(fields) ? {} : { disabled: true }) };
+  }), limited: !complete || listed.length < found.size, ...(!complete || kept[1] > listLimit ? { uncounted: true } : {}) };
 }
 
 /** Only the selected criteria field is written, as an Atlassian document. */

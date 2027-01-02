@@ -42,10 +42,3 @@ export function itemKind(type: ItemType | undefined, rule: TypeRule, mappings?: 
     case 'github-projects': return type.id === undefined && type.name === 'Issue' ? 'requirement' : githubNames.get(type.name);
   }
 }
-
-/** The types that the item lists of the Workbench offer. The readers take more: the lists change with the screens that
- *  let a person choose how a type is read (#471). */
-export const offeredTypes = {
-  'azure-devops': ['User Story', 'Product Backlog Item', 'Requirement', 'Task'],
-  'jira-cloud': ['Story', 'Historia', 'Historia de usuario', 'Task', 'Tarea'],
-} as const satisfies Record<string, readonly string[]>;

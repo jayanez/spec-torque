@@ -11,6 +11,9 @@ import { Hint } from './Hint.js';
 import { ActionIcon } from './SourceCard.js';
 import { LimitHint } from './LimitHint.js';
 import { explain, limitText, PROJECTS_HINT } from './limit-hints.js';
+import { TypeMapper } from './TypeMapper.js';
+import { allParentsUnread, childrenToAdd, forest, mergeMappings, readable, typeRows, type ItemType, type Node } from './selector-model.js';
+import type { TypeMapping } from '../core/lifecycle-kinds.js';
 
 export const providerNames = {
   'azure-devops': 'Azure Boards',
@@ -21,8 +24,8 @@ type Provider = keyof typeof providerNames;
 export type WorkbenchSource = Provider | 'repository' | 'public-github' | 'folder' | 'files' | 'draft' | 'snapshot' | 'examples';
 export const isProvider = (source: WorkbenchSource): source is Provider => Object.hasOwn(providerNames, source);
 
-interface Option { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean }
-interface Listing { options: Option[]; limited: boolean }
+interface Option { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean; type?: ItemType; parent?: string | null }
+interface Listing { options: Option[]; limited: boolean; unread?: { type: string; count: number }[]; uncounted?: boolean; refused?: boolean; unreadLevels?: boolean }
 interface Connection { connectionId: string; expiresAt: string; account: string; accountId: string; projects: Listing }
 type Phase = 'connecting' | 'loading' | 'reading';
 
@@ -138,6 +141,8 @@ export function ProviderConnection({ provider, language, active, captured, onRea
   const [cut, setCut] = useState(0);
   const [filter, setFilter] = useState('');
   const [manual, setManual] = useState('');
+  /** What a person chose for the types of this project that the provider's rule gives no kind. */
+  const [mappings, setMappings] = useState<TypeMapping[]>([]);
   const [soon, setSoon] = useState(false);
   const current = useRef<Connection | undefined>(undefined);
   const revision = useRef(0);
@@ -164,7 +169,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     setPhase(undefined);
     setNotice(message);
     setAreas(undefined); setFields(undefined); setItems(undefined); setFilter('');
-    if (!keep) { setProject(''); setOpenOnly(false); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); }
+    if (!keep) { setProject(''); setOpenOnly(false); setArea(''); setCriteriaField(''); setSelected([]); setManual(''); setMappings([]); }
     // The controls a person was on are gone: put keyboard focus where the assistant starts again.
     // Focus moves only when it was here or nowhere: a session that runs out must not pull a person from another control.
     const here = document.activeElement;
@@ -237,6 +242,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
   // disabled meanwhile, focus returns to the step they are on and never falls to the page.
   const wasBusy = useRef(false);
   const reloadButton = useRef<HTMLButtonElement>(null);
+  const itemCount = useRef<HTMLSpanElement>(null);
   const reloaded = useRef(false);
   useEffect(() => {
     if (phase) { wasBusy.current = true; return; }
@@ -292,7 +298,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
       // connection does not have it, or is another account or organization, it is forgotten before anything else can fail.
       const kept = same && result.projects.options.some(option => option.id === project);
       const again = kept ? project : only;
-      if (!kept) { setProject(''); setArea(''); setSelected([]); }
+      if (!kept) { setProject(''); setArea(''); setSelected([]); setMappings([]); }
       if (!same) setCriteriaField('');
       if (jira && !await loadFields(stale)) return;
       scopeHeading.current?.focus();
@@ -304,8 +310,8 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     const found = await lookup('fields');
     if (stale()) return false;
     setFields(found);
-    setCriteriaField(now => found.options.some(option => option.id === now) ? now
-      : found.options.find(option => option.suggested)?.id ?? (found.options.length === 1 ? found.options[0].id : ''));
+    // A field that the site suggests is chosen; with none, the description is used, and a person can still choose one.
+    setCriteriaField(now => found.options.some(option => option.id === now) ? now : found.options.find(option => option.suggested)?.id ?? '');
     return true;
   }
 
@@ -316,7 +322,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
 
   async function loadProject(next: string, stale: () => boolean, keep = false) {
     setProject(next); setAreas(undefined); setItems(undefined); setFilter('');
-    if (!keep) { setArea(''); setSelected([]); }
+    if (!keep) { setArea(''); setSelected([]); setMappings([]); }
     if (github || !next) return;
     if (!azure) return loadItems({ project: next }, stale);
     const found = await lookup('areas', { project: next });
@@ -351,10 +357,17 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     void run('loading', stale => loadItems({ project, area: next }, stale));
   }
 
-  const chosen: object = github ? { project, ...(openOnly && { openOnly }) } : azure ? { project, area, ids: selected } : { project, criteriaField, ids: selected };
+  const chosen: object = { ...(github ? { project, ...(openOnly && { openOnly }) } : azure ? { project, area, ids: selected }
+    : { project, ...(criteriaField && { criteriaField }), ids: selected }), ...(mappings.length && { types: mappings }) };
   function read(scope: object = chosen) {
     if (phase || !current.current) return;
     const { connectionId, account, projects } = current.current;
+    // A read asked for from the capture can map other types: the next read of this project keeps them, and also what
+    // was chosen here and no read has used yet.
+    if ('project' in scope && scope.project === project) {
+      const types = (value: object | undefined) => (value as { types?: TypeMapping[] } | undefined)?.types ?? [];
+      setMappings(mine => mergeMappings(types(captured), types(scope), mine));
+    }
     void run('reading', async stale => {
       const result = await api<{ connectionId: string; snapshot: SourceSnapshotV1 } & CaptureLimits>('lifecycle/read', { connectionId, scope });
       if (stale() || result.connectionId !== connectionId) return;
@@ -388,6 +401,13 @@ export function ProviderConnection({ provider, language, active, captured, onRea
     else setSelected(list => list.filter(entry => entry !== itemId));
   }
 
+  /** An item whose type is no longer read leaves the selection. One that was added by hand stays. */
+  function map(next: TypeMapping[]) {
+    setMappings(next);
+    const hidden = new Set(items?.options.filter(option => readable(option, mappings) && !readable(option, next)).map(option => option.id));
+    setSelected(list => list.filter(entry => !hidden.has(entry)));
+  }
+
   function addManual() {
     const added = manual.split(/[\s,;]+/).map(entry => entry.trim()).filter(Boolean);
     // What does not fit stays in the field, so it is not lost.
@@ -396,18 +416,35 @@ export function ProviderConnection({ provider, language, active, captured, onRea
 
   const busy = Boolean(phase);
   const incomplete = Boolean(connection) && !busy && ((jira && !fields) || (!github && Boolean(project) && !items));
-  const scopeDone = Boolean(project && (github || (azure ? area : criteriaField)));
+  const scopeDone = Boolean(project && (github || (azure ? area : fields)));
   const itemsDone = github || selected.length > 0;
   const ready = Boolean(connection) && scopeDone && itemsDone;
   const done = t(language, 'lifecycle.connection.stepDone');
   const page = tokenPage(provider, tenantOf(provider, tenant));
   const needle = filter.trim().toLowerCase();
-  const listed = items?.options ?? [];
+  const listed = (items?.options ?? []).filter(option => readable(option, mappings));
+  const typesNotRead = items ? typeRows(items, mappings) : [];
   const shown = needle ? listed.filter(option => (option.name + ' ' + (option.detail ?? '') + ' ' + option.id).toLowerCase().includes(needle)) : listed;
   const extra = selected.filter(itemId => !listed.some(option => option.id === itemId));
+  const orphans = allParentsUnread(listed);
+  // How many of the children one read can still take.
+  const children = childrenToAdd(items?.options ?? [], selected, mappings);
+  const adding = Math.min(children.length, LIFECYCLE_ITEM_LIMIT - selected.length);
+  const branch = (nodes: Node<Option>[]) => nodes.map(({ option, parentUnread, children: below }) => <li key={option.id}>
+    <label><input type="checkbox" checked={selected.includes(option.id)} onChange={event => toggle(option.id, event.target.checked)}/>
+      <span><strong>{option.name}</strong>
+        <small>{option.detail}{parentUnread && !orphans && <> · <span className="unread-parent">{t(language, 'lifecycle.connection.parentNotRead')}</span></>}</small></span>
+    </label>
+    {below.length > 0 && <ul>{branch(below)}</ul>}
+  </li>);
   const choice = (option: Option) => ({ value: option.id,
     label: option.detail && option.detail !== option.name ? option.name + ' · ' + option.detail : option.name });
   const projectName = connection?.projects.options.find(option => option.id === project)?.name ?? project;
+  const fieldLabel = ({ id: fieldId, name: fieldName, suggested }: Option) => fieldName
+    // Two fields of one name are told apart by their identifier.
+    + (fields!.options.filter(option => option.name === fieldName).length > 1 ? ' · ' + fieldId : '')
+    + (suggested ? ' · ' + t(language, 'lifecycle.connection.suggested') : '');
+  const criteria = fields?.options.find(option => option.id === criteriaField);
   const fieldError = (field: string) => invalid === field
     ? <span className="field-error" id={id + '-' + field + '-error'}>{t(language, fieldErrors[field])}</span> : null;
   const described = (field: string, hint?: string) => [invalid === field && id + '-' + field + '-error', hint].filter(Boolean).join(' ') || undefined;
@@ -492,12 +529,11 @@ export function ProviderConnection({ provider, language, active, captured, onRea
           {azure && areas && <FeatureCombobox label={t(language, 'lifecycle.connection.area')}
             placeholder={t(language, 'lifecycle.connection.search')} empty={t(language, 'lifecycle.connection.noMatch')}
             options={areas.options.map(choice)} value={area} onChange={next => { if (!busy) chooseArea(next); }}/>}
-          {jira && fields && (fields.options.length === 0 ? <p role="status">{t(language, 'lifecycle.connection.criteriaNone')}</p>
-            : <FeatureCombobox label={t(language, 'lifecycle.connection.criteria')}
-              placeholder={t(language, 'lifecycle.connection.search')} empty={t(language, 'lifecycle.connection.noMatch')}
-              options={fields.options.map(option => ({ value: option.id, label: option.name + ' · ' + option.id +
-                (option.suggested ? ' · ' + t(language, 'lifecycle.connection.suggested') : '') }))}
-              value={criteriaField} onChange={setCriteriaField}/>)}
+          {jira && fields && <FeatureCombobox label={t(language, 'lifecycle.connection.criteria')}
+            placeholder={t(language, 'lifecycle.connection.search')} empty={t(language, 'lifecycle.connection.noMatch')}
+            options={[{ value: '', label: t(language, 'lifecycle.connection.noCriteriaOption') },
+              ...fields.options.map(option => ({ value: option.id, label: fieldLabel(option) }))]}
+            value={criteriaField} onChange={setCriteriaField}/>}
           {(connection.projects.limited || areas?.limited || fields?.limited) && <p className="fine">{t(language, 'lifecycle.connection.scopeLimited')}
             {github ? <Hint language={language} title={explain(language, PROJECTS_HINT).title}>{explain(language, PROJECTS_HINT).why}</Hint>
               : <LimitHint language={language} message="lifecycle.connection.scopeLimited"/>}</p>}
@@ -513,27 +549,32 @@ export function ProviderConnection({ provider, language, active, captured, onRea
 
       {!github && <Step index={3} title={t(language, 'lifecycle.connection.stepItems')} done={done}
         state={!connection || !scopeDone ? 'todo' : itemsDone ? 'done' : 'current'}>
+        {/* In the page before the list arrives, so that what it then says is announced. */}
+        {connection && scopeDone && <p className="fine levels-notice" role="status">{items?.refused ? t(language, 'lifecycle.connection.refused')
+          : items?.unreadLevels && t(language, 'lifecycle.connection.levelsUnread')}</p>}
         {connection && scopeDone && items && <fieldset disabled={busy} className="item-picker">
           {areas?.options.some(option => option.id.startsWith(area + '\\')) && <p className="fine">{t(language, 'lifecycle.connection.areaOnly')}</p>}
-          {listed.length === 0 && extra.length === 0 ? <div className="item-picker-bar"><p role="status">{t(language, 'lifecycle.connection.noItems')}</p>{reloadList}</div> : <>
+          <TypeMapper language={language} rows={typesNotRead} mappings={mappings} title="h4" onChange={map}/>
+          {listed.length === 0 && extra.length === 0 ? <div className="item-picker-bar">
+            {typesNotRead.length === 0 && <p role="status">{t(language, 'lifecycle.connection.noItems')}</p>}{reloadList}</div> : <>
             <div className="item-picker-bar">
               <input type="search" value={filter} onChange={event => setFilter(event.target.value)}
                 aria-label={t(language, 'lifecycle.connection.filterItems')} placeholder={t(language, 'lifecycle.connection.filterItems')}/>
-              <button type="button" onClick={() => add(shown.filter(option => !option.disabled).map(option => option.id))}>
+              <button type="button" onClick={() => add(shown.map(option => option.id))}>
                 {t(language, 'lifecycle.connection.selectAll')}</button>
               <button type="button" disabled={!selected.length} onClick={() => setSelected([])}>{t(language, 'lifecycle.connection.clearSelection')}</button>
+              {adding > 0 && <span className="add-children">
+                {/* The button goes once it has added: focus moves to the count, which says the result. */}
+                <button type="button" onClick={() => { add(children); itemCount.current?.focus(); }}>{t(language, 'lifecycle.connection.addChildren', { count: adding })}</button>
+                <Hint language={language} title={t(language, 'lifecycle.connection.addChildrenTitle')}>{t(language, 'lifecycle.connection.childrenLevels')}</Hint></span>}
               {reloadList}
-              <span className="item-count" role="status">{t(language, 'lifecycle.connection.selected', { count: selected.length })}</span>
+              <span className="item-count" role="status" ref={itemCount} tabIndex={-1}>{t(language, 'lifecycle.connection.selected', { count: selected.length })}</span>
             </div>
+            {orphans && <p className="fine">{t(language, 'lifecycle.reading.allItems.parent.unknown')}</p>}
             <ul className="item-list">
               {extra.map(itemId => <li key={itemId}><label><input type="checkbox" checked onChange={() => toggle(itemId, false)}/>
                 <span><strong>{itemId}</strong></span></label></li>)}
-              {shown.map(option => <li key={option.id}><label className={option.disabled ? 'unavailable' : undefined}>
-                <input type="checkbox" disabled={option.disabled} checked={selected.includes(option.id)}
-                  onChange={event => toggle(option.id, event.target.checked)}/>
-                <span><strong>{option.name}</strong>
-                  <small>{option.detail}{option.disabled && ' · ' + t(language, 'lifecycle.connection.unsupportedType')}</small></span>
-              </label></li>)}
+              {branch(forest(shown, listed))}
             </ul>
           </>}
           {items.limited && <p className="fine">{t(language, 'lifecycle.connection.listLimited')}<LimitHint language={language} message="lifecycle.connection.listLimited"/></p>}
@@ -559,7 +600,7 @@ export function ProviderConnection({ provider, language, active, captured, onRea
         {connection && ready && <>
           <dl className="connect-review">
             <div><dt>{t(language, 'lifecycle.connection.account')}</dt><dd>{connection.account}</dd></div>
-            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{azure ? area : jira ? projectName + ' · ' + criteriaField
+            <div><dt>{t(language, 'lifecycle.connection.scope')}</dt><dd>{azure ? area : jira ? projectName + (criteria ? ' · ' + fieldLabel(criteria) : '')
               : projectName + (openOnly ? ' · ' + t(language, 'lifecycle.connection.openOnly') : '')}</dd></div>
             {!github && <div><dt>{t(language, 'lifecycle.connection.items')}</dt><dd>{selected.length}</dd></div>}
           </dl>

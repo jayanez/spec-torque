@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { lifecycleTextBlocks } from '../core/lifecycle-text.js';
@@ -7,6 +7,7 @@ import { snapshotJson, unprovenFormat, type SourceEvidenceV1, type SourceSnapsho
 import { requireMatchingSource, type SourceProfileV1 } from '../core/lifecycle-profile.js';
 import { azureMarkdownCriteria, azureUnprovenCriteria } from './lifecycle-azure.js';
 import { readSourceSnapshot } from './lifecycle-snapshot.js';
+import { writePrivateFile } from './private-file.js';
 
 type Capture = SourceSnapshotV1;
 const criteriaFields = {
@@ -109,7 +110,7 @@ export async function prepareLifecycleRoundTrip(args: string[]) {
   const { profile, desired } = await makeRoundTrip(baseline, keys.split(','), observed);
   await mkdir(output, { mode: 0o700 });
   await Promise.all([
-    writeFile(join(output, 'profile.json'), snapshotJson(profile, 2), { flag: 'wx', mode: 0o600 }),
-    writeFile(join(output, 'desired.json'), snapshotJson(desired, 2), { flag: 'wx', mode: 0o600 }),
+    writePrivateFile(join(output, 'profile.json'), snapshotJson(profile, 2)),
+    writePrivateFile(join(output, 'desired.json'), snapshotJson(desired, 2)),
   ]);
 }

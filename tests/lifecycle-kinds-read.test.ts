@@ -269,9 +269,9 @@ test('the text of a capture says which type was not sent and how to read a type'
   const errors = [{ type: 'FORBIDDEN', path: ['user', 'projectV2', 'items', 'nodes', 0, 'content', 'issueType'] }];
   const { capture } = await readGitHub([card(1, null), card(2, type('Riesgo'))], { errors });
   assert.match(text(capture, 'en'), /type not sent by the provider \(recorded as "REDACTED"\) · "card-1"/);
-  assert.match(text(capture, 'en'), /type "Riesgo" · "card-2"\nTo read a type, map its name in `types` of a source profile/);
+  assert.match(text(capture, 'en'), /type "Riesgo" · "card-2"\nTo read a type, choose “Read as” in the capture summary of the Workbench, or map its name in `types` of a source profile/);
   assert.match(text(capture, 'es'), /tipo no enviado por el proveedor \(registrado como "REDACTED"\) · "card-1"/);
-  assert.match(text(capture, 'es'), /Para leer un tipo, asigna su nombre en `types` de un perfil de fuente/);
+  assert.match(text(capture, 'es'), /Para leer un tipo, elige «Leer como» en el resumen de la captura del Workbench, o asigna su nombre en `types` de un perfil de fuente/);
   // A type without any name cannot be mapped, and other reasons need no mapping.
   const nameless = (await readAzure([row(5, undefined), row(6, 'Task', { 'System.AreaPath': 'Lab\\Other' })])).capture;
   assert.match(text(nameless, 'en'), /type not mapped · 1 item · type not sent by the provider · "5"/);
@@ -353,7 +353,7 @@ test('lifecycle-read --profile maps a type and writes nothing', t => {
     assert.doesNotMatch(other.stderr, /scope|ámbito/);
   }
   const elsewhere = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'analyze', '--profile', path], { encoding: 'utf8', timeout: 30_000 });
-  assert.match(elsewhere.stderr, /--profile requires lifecycle-read, lifecycle-snapshot, lifecycle-reconcile or lifecycle-rebind/);
+  assert.match(elsewhere.stderr, /--profile requires lifecycle-read, lifecycle-assess, lifecycle-snapshot, lifecycle-reconcile or lifecycle-rebind/);
   const missing = run([...azure, '--profile', join(folder, 'none.json')]);
   assert.deepEqual([missing.status, missing.stdout], [1, '']);
   assert.deepEqual(readdirSync(folder), ['profile.json']);

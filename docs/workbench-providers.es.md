@@ -22,21 +22,31 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
    `read:project`, nombra ese permiso.
 3. **Elegir el ámbito.** Elige el proyecto en la lista que ve la credencial.
    Azure muestra después sus rutas de área. Jira muestra sus campos personalizados
-   de párrafo y preselecciona el que se llame como los criterios de aceptación.
-4. **Seleccionar elementos.** Azure lista los elementos de esa ruta de área de
-   tipo `User Story`, `Product Backlog Item`, `Requirement` o `Task`. No lista
-   los elementos `Issue` del proceso Basic. En un área de hasta 400 elementos,
-   la respuesta cuenta además, por nombre, los tipos que quedaron fuera; el
-   Workbench todavía no muestra ese recuento. Los elementos de un área inferior a
-   la elegida no se incluyen: elige esa área para leerlos. Jira lista hasta 200
-   incidencias del proyecto, con 10 peticiones como máximo; solo se pueden elegir las subtareas y las de tipo
-   `Story` o `Task`, o `Historia`, `Historia de usuario` y `Tarea` en español.
-   Una épica, una feature o un bug se leen si añades su identificador a mano;
-   [los demás tipos](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind) (en inglés)
-   no, y la captura los nombra. Filtra la lista y marca los
-   elementos que quieras leer, o añade identificadores a mano. **Recargar lista**
-   la pide de nuevo al proveedor y conserva tu selección. Un Project
-   personal de GitHub se lee completo.
+   de párrafo y preselecciona el que se llame como los criterios de aceptación. El campo es
+   opcional: con **Ninguno: usar la descripción**, solo se lee la descripción de
+   cada incidencia.
+4. **Seleccionar elementos.** Azure lista los elementos de esa ruta de área, y
+   Jira las incidencias del proyecto, con 10 peticiones como máximo: hasta 200 que
+   se pueden elegir, además de las de un tipo sin leer. Los
+   elementos de un área inferior a la elegida no se incluyen: elige esa área para
+   leerlos. La lista es un árbol por padre; un elemento cuyo padre no está en la
+   lista lleva **Padre no leído**. **Añadir sus hijos** añade todos los niveles
+   por debajo de lo seleccionado y dice cuántos elementos son; lo que no cabe en
+   una lectura se cuenta como no añadido. Un tipo al que las
+   [reglas](lifecycle-provider-feasibility.md#how-a-type-becomes-a-kind) (en
+   inglés) no dan clase aparece sobre los elementos bajo **Otros tipos**, con
+   su recuento. Su control dice **Sin leer**, y sus elementos quedan fuera, hasta
+   que elijas en él una clase. En un área de Azure de más de 400 elementos, y cuando una lista de Jira
+   se detiene antes del final, un tipo no lleva recuento. Un elemento cuyo tipo no
+   envió el proveedor también se cuenta ahí, sin control. Cuando Azure rechaza o no da
+   los niveles del backlog, que dicen qué es cada tipo, la lista lo dice. La elección se guarda solo para esta conexión y este
+   proyecto; no se almacena ni se escribe nada en el proveedor. Filtra la lista y
+   marca los elementos que quieras leer, o añade identificadores a mano.
+   **Recargar lista** la pide de nuevo al proveedor y conserva tu selección. Un
+   Project personal de GitHub se lee completo: los tipos que no se leyeron
+   aparecen en el resumen de la captura, donde **Leer como** y **Leer de nuevo**
+   leen el mismo ámbito con tu elección. Un tipo que GitHub no envió se llama
+   **Tipo no enviado por GitHub**.
 5. Pulsa **Leer y abrir en Analizar**. Consulta el resumen de procedencia o elige
    un elemento para ver sus campos capturados. Un campo sin marca se ha leído; un
    aviso y un texto breve señalan el que no se ha recibido, no es compatible, la
@@ -70,7 +80,7 @@ cuentas reales está en [compatibilidad](compatibility.md#060-provider-sources-a
 | Azure Boards | Organización, token | Proyecto, ruta de área, elementos | PAT de la organización con Work Items (Read) y Project and Team (Read), o token de acceso de Microsoft Entra |
 | Jira Cloud | Sitio, correo de la cuenta, tipo de token, token | Proyecto, campo de criterios de aceptación, incidencias | Token de API con los ámbitos `read:jira-work` y `read:jira-user`, o token de API sin ámbitos |
 
-Las listas están acotadas: como máximo 200 proyectos, áreas o elementos y 50
+Las listas están acotadas: como máximo 200 proyectos, áreas o elementos que se pueden elegir, y 50
 Projects personales. Una lista indica cuándo está incompleta. Los identificadores de
 elementos se pueden añadir a mano, también si la lista no carga. En Jira, selecciona el tipo de token: un token
 con ámbitos se envía solo a `api.atlassian.com` para ese sitio, y un token sin
@@ -84,14 +94,13 @@ alcanzar un límite de paginación. Si a un token classic le falta `repo`, el re
 lo indica junto a esas tarjetas. Los borradores se leen con su descripción. De
 una pull request solo se leen el título y los campos del proyecto. Una pull request o
 una tarjeta archivada no formarán parte de una feature al evaluar una captura, algo que
-todavía no hace ningún comando ni pantalla; un borrador sí puede. Los bloqueos de una
+hace `lifecycle-assess` y todavía ninguna pantalla; un borrador sí puede. Los bloqueos de una
 issue se leen como sus dependencias; si no se leyeron todos, queda como parcial. También
 se leen su tipo de issue, sus subissues, las issues que bloquea y la que duplica. Estas
 relaciones pueden meter en una captura nombres de repositorios ajenos al Project, privados
 incluidos, que el token pueda leer; revísalos antes de compartir una captura. El tipo de
 issue dice qué es: `Feature`, una especificación; `Bug` o sin tipo, un requisito; y `Task`, una
-tarea. Una issue con otro tipo, o cuyo tipo no se recibió (`REDACTED`), no se lee. La CLI puede
-leerla con una asignación en el perfil; el Workbench todavía no. Una lectura hace una
+tarea. Una issue con otro tipo, o cuyo tipo no se recibió (`REDACTED`), no se lee. Elige **Leer como** en el resumen de la captura, o asígnala en `types` de un perfil para la CLI. Una lectura hace una
 petición por cada 20 tarjetas (5 para 100 tarjetas, 25 para 500), una más por cada página
 adicional de valores de campos o de relaciones, y de estas como máximo 100. En el peor caso,
 500 tarjetas requieren 1.651 peticiones; el Workbench descarta una lectura que dure más de
@@ -105,7 +114,7 @@ probar**, y su ficha indica que se conserva como HTML y no se actualiza; el resu
 elementos, aparte de otros datos que falten.
 En Jira el campo de criterios es opcional
 en la CLI: sin `--criteria-field`, la especificación es la descripción y nada dice
-que falten criterios. El formulario del Workbench todavía lo exige. La captura nunca
+que falten criterios. En el Workbench, elige **Ninguno: usar la descripción**. La captura nunca
 marca ese campo como no aplicable: si Jira lo omite, queda desconocido. La lista de
 incidencias queda incompleta si Jira no la termina, repite o vacía el token de
 página, una página no aporta incidencias o falla una página posterior. Cada elemento registra además su tipo, su

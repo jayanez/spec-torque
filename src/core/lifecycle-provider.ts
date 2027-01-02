@@ -22,7 +22,10 @@ export interface ProviderRefusal { refusal?: { typeKey?: string } }
 export type ProviderRequest = (url: string, body?: object, patch?: boolean) => Promise<unknown>;
 
 /** What a read takes of a profile. */
-export type ReadProfile = Pick<SourceProfileV1, 'source' | 'types'>;
+export type ReadProfile = Pick<SourceProfileV1, 'types'> & {
+  /** Absent for what a person chose in a local session, which is about the source that the session is connected to. */
+  source?: SourceProfileV1['source'];
+};
 
 export interface CommonRead {
   tenant: string;
@@ -121,9 +124,15 @@ export const unknownLinks = (): Links => ({ coverage: 'unknown', entries: [] });
 /** No reader asks for milestones yet, so a capture says that they are unknown and never that there are none. */
 export const unreadMilestones = (): NonNullable<SourceSnapshotV1['milestones']> => ({ coverage: 'unknown', entries: [] });
 
-export interface DiscoveryOption { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean }
-/** `unread`: the types that a list does not offer, with their count. Without it, they are not known. */
-export interface Discovery { options: DiscoveryOption[]; limited: boolean; unread?: { type: string; count: number }[] }
+/** An item of a list also has its type and its parent. `parent` is its ID, null when there may be one that was not
+ *  read, and absent when it has none. */
+export interface DiscoveryOption { id: string; name: string; detail?: string; suggested?: boolean; disabled?: boolean;
+  type?: { name: string; id?: string }; parent?: string | null }
+/** `unread`: the types that a list does not offer, with their count. `uncounted`: the list does not hold every item of
+ *  those types, so what it does hold is no count. `refused`: the provider refused what says which types are read.
+ *  `unreadLevels`: it was not read for another reason. */
+export interface Discovery { options: DiscoveryOption[]; limited: boolean; unread?: { type: string; count: number }[];
+  uncounted?: true; refused?: true; unreadLevels?: true }
 export interface Account { id: string; name: string }
 
 export const listLimit = DISCOVERY_LIMIT;
@@ -138,7 +147,9 @@ export const clip = (value: string, max = 200) => value.length > max ? value.sli
 export function presentable(listing: Discovery): Discovery {
   return { limited: listing.limited, options: listing.options.map(option => ({ ...option, name: clip(option.name),
     ...(option.detail === undefined ? {} : { detail: clip(option.detail) }) })),
-    ...(listing.unread ? { unread: listing.unread.map(entry => ({ ...entry, type: clip(entry.type) })) } : {}) };
+    ...(listing.unread ? { unread: listing.unread.map(entry => ({ ...entry, type: clip(entry.type) })) } : {}),
+    ...(listing.uncounted ? { uncounted: listing.uncounted } : {}), ...(listing.refused ? { refused: listing.refused } : {}),
+    ...(listing.unreadLevels ? { unreadLevels: listing.unreadLevels } : {}) };
 }
 
 export function list(options: DiscoveryOption[], limited = false): Discovery {

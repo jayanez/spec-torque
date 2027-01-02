@@ -5,6 +5,7 @@ import {
 } from './lifecycle.js';
 import { LIFECYCLE_ITEM_LIMIT } from './limits.js';
 import type { MessageKey } from './i18n.js';
+import type { ReadProfile } from './lifecycle-provider.js';
 
 const itemKinds = ['specification', 'requirement', 'decision', 'task'] as const;
 const fieldRoles = ['requirement', 'criteria', 'decision', 'design', 'plan', 'priority', 'state'] as const;
@@ -18,7 +19,7 @@ const binding = z.strictObject({
 }).partial({ localPath: true });
 
 const distinct = (values: string[]) => new Set(values).size === values.length;
-const typeMappings = z.array(z.strictObject({ type: itemTypeSchema, kind: z.enum(itemKinds) })).max(100)
+export const typeMappings = z.array(z.strictObject({ type: itemTypeSchema, kind: z.enum(itemKinds) })).max(100)
   // Two types with one name need an id each, and no two entries name the same type, by name or by id.
   .refine(entries => entries.every(({ type }, index) => entries.every(({ type: other }, at) =>
     at === index || ((type.id === undefined || type.id !== other.id) &&
@@ -100,8 +101,8 @@ export function parseSourceProfile(text: string): SourceProfileV1 {
 
 /** The mappings of a profile that a read may use: type names and IDs belong to a project. Its scope and mode do not matter
  *  here, because they do not change what a type is. */
-export function typesFor(profile: Pick<SourceProfileV1, 'source' | 'types'> | undefined, source: SourceProfileV1['source']) {
-  if (profile && (profile.source.provider !== source.provider || profile.source.origin !== source.origin ||
+export function typesFor(profile: ReadProfile | undefined, source: SourceProfileV1['source']) {
+  if (profile?.source && (profile.source.provider !== source.provider || profile.source.origin !== source.origin ||
       profile.source.projectId !== source.projectId)) throw new LifecycleProfileError('profile-source-mismatch');
   return profile?.types ?? [];
 }
